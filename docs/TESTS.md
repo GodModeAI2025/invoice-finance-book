@@ -13,3 +13,9 @@
 Angebote lassen sich einmal in eine Rechnung übernehmen. Teilzahlungen werden zum Zahlungstag anteilig nach Steuersatz verteilt. Steuerbefreiung nach § 19 UStG und 0 % bleiben getrennt. Storno markiert unbezahlte Belege intern. Keine Korrekturrechnung, E-Rechnung, verbindliche Steuerberechnung, DATEV- oder GoBD-Zusage.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Belege und Zahlungen beim Import zusammen prüfen
+
+Die Sicherung wird vor der Übernahme auf doppelte Belegnummern und verknüpfte Zahlungen geprüft. Die EÜR-Ausgabe kennzeichnet § 19 getrennt von 0 %. Der Export verwendet das Zahlungsdatum und schützt die Spaltengrenzen.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
