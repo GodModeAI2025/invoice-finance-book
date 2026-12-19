@@ -1,27 +1,19 @@
-# Rechnungs-, Angebots- & EÜR-Finanzbuch (invoice-finance-book)
+# FinanzBuch Lokal
 
-Eine vollständig lokal im Browser lauffähige deutsche Buchhaltungs- und Faktura-Anwendung für Selbstständige, Berater und kleine Unternehmen: Rechnungen & Angebote im DIN-Drucklayout, USt-Automatik (19 % / 7 % / 0 % sowie § 19 UStG Kleinunternehmerregelung), Einnahmen-Überschuss-Rechnung (EÜR) mit Belegablage in IndexedDB, Kundenstamm und Steuerberater-CSV-Export.
+Angebote lassen sich einmal in eine Rechnung übernehmen. Teilzahlungen werden zum Zahlungstag anteilig nach Steuersatz verteilt. Steuerbefreiung nach § 19 UStG und 0 % bleiben getrennt. Storno markiert unbezahlte Belege intern. Keine Korrekturrechnung, E-Rechnung, verbindliche Steuerberechnung, DATEV- oder GoBD-Zusage.
 
-## In einer Minute ausprobieren
+## Bedienung
 
-1. Öffnen Sie `index.html` direkt per Doppelklick im Browser.
-2. Erstellen oder prüfen Sie in **Rechnungen & Angebote** eine Rechnung mit Positionen, Steuersätzen und automatischer Nummernvergabe und klicken Sie auf **Druckvorschau / PDF** für ein druckfertiges DIN-Layout.
-3. Übernehmen Sie bezahlte Rechnungen per Klick in die **EÜR**, erfassen Sie Ausgaben inkl. lokalem Beleg-Anhang und exportieren Sie das Buchungsjournal als **Steuerberater-CSV** oder JSON-Backup.
+Für eine reguläre Rechnung das Leistungsdatum vor Abschluss oder Zahlung eintragen. Nach Auswahl von Datum und Betrag wird der Zahlungseingang im Journal erfasst. Eine irrtümliche Zahlung über die zugehörige Aktion mit Datum und Grund gegenbuchen. Zur Korrektur des Betrags anschließend die richtige Zahlung buchen. Der Ursprungsbeleg bleibt erhalten. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
 
-## Funktionsumfang
+## Lokal öffnen
 
-- **Rechnungen & Angebote:** Automatische Nummernkreise (`RE-2026-001`, `AN-2026-001`), beliebige Positionen mit Menge/Einheit/Einzelpreis, Steuersätze 19 % / 7 % / 0 %, **Kleinunternehmer-Toggle (§ 19 UStG)**, Statusverwaltung und Ein-Klick-Übernahme bezahlter Rechnungen in die EÜR.
-- **DIN-Drucklayout (`@media print`):** Saubere Briefkopf-, Adressfenster-, Positions-, Summen- und Bankverbindungs-Ansicht für direkten PDF-Export aus dem Browser.
-- **Einnahmen-Überschuss-Rechnung (EÜR):** Buchungsjournal für Einnahmen und Ausgaben nach Kategorien, automatische USt-/Vorsteuer-Zahllast-Berechnung, **lokale Belegablage in IndexedDB** (Bild/PDF) und monatliches SVG-Balkendiagramm (Einnahmen vs. Ausgaben).
-- **Kundenstamm:** Zentrale Verwaltung von Kundenstammdaten (Anschrift, E-Mail, USt-IdNr.) mit direkter Übernahme in Rechnungen.
-- **Export & Multi-Tab-Sync:** Steuerberater-CSV (Semikolon-getrennt mit Brutto/Soll-Haben/Kategorie/Belegdatum), JSON-Backup, JSON-Merge und `BroadcastChannel`-Synchronisation.
+Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
 
-## Abgedeckte Top-100-Business-Kategorien
+Der Druck ist DIN-orientiert. Fachliche Einordnung siehe [§ 14 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html), [§ 34a UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__34a.html) und [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html). Die Anwendung ersetzt keine Steuerberatung.
 
-- **Finanzen & Buchhaltung (#47, #48, #49, #50, #53):** Fakturierung, Angebotswesen, EÜR-Finanzbuch, Ausgaben-/Spesen-Erfassung mit Belegablage, Cashflow-Diagramm und Steuerberater-CSV-Export.
+WebMCP wird abhängig von der Browserunterstützung registriert. Die Offline-Funktionen arbeiten auch ohne diese Schnittstelle.
 
-## Rechtlicher Hinweis & Lizenz
+## Prüfung und Lizenz
 
-- Diese Anwendung ersetzt keine individuelle steuerliche Beratung und erhebt keinen Anspruch auf GoBD-Zertifizierung. Für revisionssichere Archivierung nutzen Sie den Export für Ihre Steuerberatung.
-- **100 % Local-First:** Alle Finanzdaten bleiben in `IndexedDB` (mit `localStorage`-Fallback) im Browser.
-- **Lizenz:** MIT-Lizenz (siehe `LICENSE`).
+Siehe [lokale Tests](docs/TESTS.md) und [Lizenz](LICENSE).

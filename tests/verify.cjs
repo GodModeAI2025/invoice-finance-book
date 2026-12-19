@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='get state(){return state},payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty,validateBackup'
+const hooks='get state(){return state},reversePayment,payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty,validateBackup'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -94,6 +94,8 @@ async function main(engine){
  const {state,payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty}=testApi
  const quote=state.invoices.find(x=>x.kind==='quote');quote.items=[19,7,0].map(vat=>({qty:1,price:100,vat,desc:"Test"}))
  const i=convert(quote),t=calcInvoiceTotals(i)
+ if(payment(i,'2026-01-03',100)||i.status!=='draft'||state.ledger.some(r=>r.invoiceId===i.id))throw Error('Fehlendes Leistungsdatum')
+ i.serviceDate='2026-01-02'
  const paid=payment(i,'2026-01-03',100),open=balance(i),again=payment(i,'2026-01-04',227)
  const booked=state.ledger.filter(l=>l.invoiceId===i.id)
  renderAll();markDirty()
@@ -118,6 +120,26 @@ async function main(engine){
  const dl=p.waitForEvent('download');await click('#btnExpTaxCsv')
  const csv=fs.readFileSync(await (await dl).path(),'utf8')
  assert.equal(csv.split('\n').filter(l=>l.includes('2026-01-03')).length,3)
+ await p.keyboard.press('Escape')
+ const [original,ref]=await p.evaluate(()=>{
+   const {state,payment,renderAll}=testApi,i=state.invoices[0]
+   if(!payment(i,'2026-01-04',226)||i.status!=='paid')throw Error('Vollzahlung')
+   renderAll();return [state.ledger.filter(r=>r.invoiceId===i.id),i.payments[0].id]
+ })
+ p.removeAllListeners('dialog')
+ p.on('dialog',d=>d.accept(d.type()==='prompt'?(d.message().startsWith('Datum')?'2026-02-01':'Testkorrektur'):undefined))
+ await click('[data-reverse="'+ref+'"]')
+ await p.waitForTimeout(500);await p.reload();await p.waitForFunction(()=>testApi.state.invoices[0]?.status==='partial')
+ assert.deepEqual(await p.evaluate(({original,ref})=>{
+  const {state,balance,validateBackup,reversePayment}=testApi,i=state.invoices[0]
+  validateBackup(state)
+  const rows=state.ledger.filter(r=>r.invoiceId===i.id)
+  return [balance(i),rows.length,JSON.stringify(rows.slice(0,6))===JSON.stringify(original),reversePayment(i,ref,'2026-02-02','doppelt')]
+ },{original,ref}),[100,9,true,false])
+ await click('#btnExport')
+ const dl2=p.waitForEvent('download');await click('#btnExpTaxCsv')
+ const journal=fs.readFileSync(await (await dl2).path(),'utf8')
+ assert.equal(journal.split('\n').filter(l=>l.includes('Testkorrektur')&&l.includes(ref)).length,3)
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  console.log(engine,'OK')
  }finally{await browser.close()}
