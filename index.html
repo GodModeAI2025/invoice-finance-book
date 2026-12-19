@@ -189,7 +189,40 @@
     @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
     @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
     @media print{dialog{overflow:visible;max-height:none;max-width:none}}
-</style>
+
+    @media screen {
+      .table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap {
+        overflow:auto;max-inline-size:100%;min-inline-size:0;overscroll-behavior-inline:contain;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) table {
+        table-layout:auto;min-width:max-content;overflow-wrap:normal;word-break:normal;
+      }
+      :is(.table-scroll,#rxTableWrap,#pollTableWrap,#respTableWrap) :is(td,th) {
+        min-width:6em;max-width:28em;overflow-wrap:break-word;word-break:normal;
+      }
+    }
+    @media screen and (max-width:650px){
+      .form-grid{grid-template-columns:minmax(0,1fr)}
+      .form-grid>*{min-width:0}
+      .form-grid .full{grid-column:1/-1}
+      .dlg-foot,.dlg-head{flex-wrap:wrap;gap:8px}
+    }
+
+    @media screen {
+      #previewHost{overflow:auto}
+      #previewHost .din-page{min-width:700px}
+      .line-row{grid-template-columns:minmax(9em,2fr) minmax(5em,1fr) minmax(5em,1fr) minmax(6em,1fr) minmax(5em,1fr) auto}
+      .line-row label{display:grid;min-width:0;gap:4px;font-size:13px;font-weight:600}
+      .line-row input,.line-row select{min-width:0;width:100%;min-height:44px;color:inherit}
+      .line-row button{align-self:end}
+    }
+    @media screen and (max-width:840px){
+      .line-items-wrap{min-width:0}
+      .line-row{padding-block:10px;border-block-start:1px solid var(--edge);grid-template-columns:repeat(2,minmax(0,1fr))}
+      .line-row>:first-child,.line-row button{grid-column:1/-1}
+    }
+    @media screen and (max-width:420px){.line-row{grid-template-columns:minmax(0,1fr)}}
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -230,7 +263,7 @@
             <button id="btnNewInvoice" class="btn primary">+ Neue Rechnung</button>
           </div>
         </div>
-        <div style="overflow:auto;">
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Rechnungen und Angebote · horizontal blättern">
           <table id="invoicesTable" class="data-table"></table>
         </div>
       </div>
@@ -255,7 +288,7 @@
           </div>
           <button id="btnNewBooking" class="btn primary">+ Neue Buchung / Beleg</button>
         </div>
-        <div style="overflow:auto;">
+        <div class="table-scroll" role="region" tabindex="0" aria-label="Einnahmen und Ausgaben · horizontal blättern">
           <table id="euerTable" class="data-table"></table>
         </div>
       </div>
@@ -267,7 +300,7 @@
         <strong style="font-size:16px;">Kundenstamm</strong>
         <button id="btnNewClient" class="btn primary">+ Neuer Kunde</button>
       </div>
-      <div style="overflow:auto;">
+      <div class="table-scroll" role="region" tabindex="0" aria-label="Kunden · horizontal blättern">
         <table id="clientsTable" class="data-table"></table>
       </div>
     </section>
@@ -790,9 +823,17 @@
           '<select data-k="vat"><option value="19"' + (it.vat == 19 ? " selected" : "") + '>19%</option><option value="7"' + (it.vat == 7 ? " selected" : "") + '>7%</option><option value="0"' + (it.vat == 0 ? " selected" : "") + '>0%</option></select>' +
           '<button type="button" class="btn sm danger">×</button>';
         row.querySelectorAll("input,select").forEach(el => {
+          const label=document.createElement("label");
+          label.textContent=({desc:"Beschreibung",qty:"Menge",unit:"Einheit",price:"Einzelpreis (€)",vat:"Umsatzsteuer"})[el.dataset.k];
+          el.replaceWith(label);label.append(el);
           el.oninput = () => { it[el.dataset.k] = (el.dataset.k === "qty" || el.dataset.k === "price" || el.dataset.k === "vat") ? Number(el.value) : el.value; updateInvLiveSum(); };
         });
-        row.querySelector("button").onclick = () => { editingLines.splice(idx, 1); renderLineItems(); };
+        const remove=row.querySelector("button");
+        remove.textContent="Entfernen";remove.setAttribute("aria-label","Position "+(idx+1)+" entfernen");
+        remove.onclick=()=>{
+          editingLines.splice(idx,1);renderLineItems();
+          (host.children[Math.max(0,idx-1)]?.querySelector("input")||$("#btnAddLine")).focus()
+        };
         host.appendChild(row);
       });
       updateInvLiveSum();
@@ -1008,7 +1049,12 @@
   (() => {
     const register=(name,description,execute,schema={},readOnlyHint=true)=>{
       const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
-      const props={description,inputSchema,annotations:{readOnlyHint}};
+      const fields={"get_eur_summary": ["documents", "entries"]}[name];
+      const properties=Object.fromEntries(fields.map(key=>[key,
+        ["requested","valid"].includes(key)?{type:"boolean"}:{type:"integer",minimum:0}
+      ]));
+      const outputSchema={type:"object",properties,required:fields,additionalProperties:false};
+      const props={description,inputSchema,outputSchema,annotations:{readOnlyHint}};
       try {
         const registered=typeof window.toolManager?.registerTool==='function'
           ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})

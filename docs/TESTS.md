@@ -19,3 +19,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Die Sicherung wird vor der Übernahme auf doppelte Belegnummern und verknüpfte Zahlungen geprüft. Die EÜR-Ausgabe kennzeichnet § 19 getrennt von 0 %. Der Export verwendet das Zahlungsdatum und schützt die Spaltengrenzen.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Tabellen und Rechnungspositionen für kleine Bildschirme verbessern
+
+Die WebMCP-Registrierung beschreibt Eingabe und Ausgabe. Testdoubles prüfen beide API-Profile, Vorrang bei gleichzeitiger Verfügbarkeit und Betrieb ohne Schnittstelle. Tabellen lassen sich lokal horizontal bewegen und bekommen ausreichend breite Zellen.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.

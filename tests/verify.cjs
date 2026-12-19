@@ -15,6 +15,10 @@ async function main(engine){
   p.on('pageerror',e=>errors.push(String(e)))
   p.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url())})
   p.on('dialog',d=>d.dismiss())
+  if(profile==='absent')await p.addInitScript(()=>{
+    Object.defineProperty(window,'toolManager',{value:undefined})
+    Object.defineProperty(document,'modelContext',{value:undefined})
+  })
   if(['draft','chrome','both'].includes(profile))await p.addInitScript(mode=>{
     // Testdoubles für die beiden Plattformprofile, niemals in der Anwendung
     window.registered=[]
@@ -32,24 +36,60 @@ async function main(engine){
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)
  }
  await p.keyboard.press('Tab');if(await p.evaluate(()=>document.activeElement===document.body))await p.keyboard.press('Alt+Tab');assert.notEqual(await p.evaluate(()=>document.activeElement.tagName),'BODY')
+ const expected={"get_eur_summary": ["documents", "entries"]}
+ const absent=await page('absent')
+ assert.equal(await absent.evaluate(()=>!!window.toolManager||!!document.modelContext),false)
+ await absent.context().close()
  for(const profile of ['both','draft','chrome']){
   const t=await page(profile),results=await t.evaluate(async()=>{
-    let data=[]
+    const data=[]
     for(const [kind,x] of registered){
-      const schema=(kind==='draft'?x.naturalLanguageProperties:x).inputSchema
-      data.push([kind,x.name,schema.type,await x.execute({json:'{"demo":1}'})])
+      const props=kind==='draft'?x.naturalLanguageProperties:x
+      const input=x.name==='check_json'?{json:'{"private":"SYNTHETIC_1729"}'}:{}
+      const value=await x.execute(input)
+      data.push({kind,name:x.name,props:JSON.parse(JSON.stringify(props)),value})
+      if(x.name==='check_json'&&(await x.execute({json:'{'})).valid!==false)throw Error('JSON')
     }
     return data
   })
-  assert.equal(results.length,1)
-  assert.equal(new Set(results.map(r=>r[1])).size,results.length)
-  for(const [kind,name,type,result] of results){
-   assert.equal(type,'object');assert.equal(kind,profile==='chrome'?'chrome':'draft')
-   assert.ok(result&&Object.values(result).every(v=>['number','boolean'].includes(typeof v)),name)
+  assert.deepEqual(results.map(x=>x.name).sort(),Object.keys(expected).sort())
+  for(const {kind,name,props,value} of results){
+   assert.equal(kind,profile==='chrome'?'chrome':'draft')
+   assert.ok(props.description.length)
+   const {inputSchema:input,outputSchema:output}=props
+   assert.equal(input.type,'object');assert.equal(input.additionalProperties,false)
+   assert.deepEqual(input.required,name==='check_json'?['json']:[])
+   assert.deepEqual(Object.keys(input.properties),input.required)
+   assert.equal(output.type,'object');assert.equal(output.additionalProperties,false)
+   assert.deepEqual(Object.keys(output.properties).sort(),[...expected[name]].sort())
+   assert.deepEqual(output.required.sort(),[...expected[name]].sort())
+   assert.deepEqual(Object.keys(value).sort(),[...expected[name]].sort())
+   for(const key of expected[name]){
+    const flag=key==='requested'||key==='valid'
+    assert.equal(output.properties[key].type,flag?'boolean':'integer')
+    if(flag)assert.equal(value[key],key==='valid')
+    else assert.ok(Number.isSafeInteger(value[key])&&value[key]>=0)
+   }
+   assert.equal(props.annotations.readOnlyHint,!('requested' in value))
   }
   await t.context().close()
  }
  await p.emulateMedia({colorScheme:'light'})
+ const narrow=await page()
+ for(const width of [320,390]){
+  await narrow.setViewportSize({width,height:800})
+  for(const view of ["invoices", "euer", "clients"]){
+   await narrow.locator('[data-view="'+view+'"]').first().click()
+   const region=narrow.locator('[role=region][aria-label*="horizontal"]:visible').first()
+   await region.locator('td,th').first().waitFor({state:'attached'})
+   await region.focus()
+   await narrow.keyboard.press('ArrowRight')
+   assert.ok(await region.evaluate(r=>r.clientWidth<=innerWidth&&r.scrollWidth>=r.clientWidth&&
+     [...r.querySelectorAll('td,th')].every(c=>!c.offsetWidth||c.offsetWidth>=4*parseFloat(getComputedStyle(c).fontSize))&&
+     document.documentElement.scrollWidth<=innerWidth+1))
+  }
+ }
+ await narrow.context().close()
  const result=await p.evaluate(()=>{
  const {state,payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty}=testApi
  const quote=state.invoices.find(x=>x.kind==='quote');quote.items=[19,7,0].map(vat=>({qty:1,price:100,vat,desc:"Test"}))
