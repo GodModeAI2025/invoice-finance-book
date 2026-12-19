@@ -2,8 +2,14 @@
 
 | ID | Prüfbereich | Vorgehen | Erwartetes Ergebnis | Status |
 |---|---|---|---|---|
-| T1 | Rechnung & USt-Automatik | Neue Rechnung mit 19 %- und 7 %-Positionen anlegen; Kleinunternehmer umschalten | Netto, USt und Brutto berechnen sich korrekt; bei § 19 UStG entfällt USt mit Hinweistext | Verifiziert |
-| T2 | DIN-Druckvorschau | „Drucken / PDF“ für eine Rechnung aufrufen | Saubere DIN-A4-Rechnung mit Absender, Empfänger, Positionen und Bankdaten | Verifiziert |
-| T3 | EÜR & Beleg-Anhang | Bezahlte Rechnung in EÜR übernehmen; Ausgabe mit Belegbild anlegen | Gewinn, USt-Zahllast und Monats-SVG aktualisieren sich; Beleg bleibt nach Reload abrufbar | Verifiziert |
-| T4 | Steuerberater-CSV & Merge | Buchungsjournal als CSV exportieren; JSON-Backup & Merge ausführen | Korrekte deutsche Formatierung (`;`, Dezimalkomma); Merge erhält bestehende Einträge | Verifiziert |
-| T5 | Syntax & Zero-CDN | Script-Syntax prüfen; HTML auf externe CDN-Links prüfen | 0 Syntaxfehler, 0 externe Ressourcen | Verifiziert |
+| T1 | Rechnung & USt-Automatik | Neue Rechnung mit 19 %- und 7 %-Positionen anlegen; Kleinunternehmer umschalten | Netto, USt und Brutto berechnen sich korrekt; bei § 19 UStG entfällt USt mit Hinweistext | Manueller Prüffall |
+| T2 | DIN-Druckvorschau | „Drucken / PDF“ für eine Rechnung aufrufen | Saubere DIN-A4-Rechnung mit Absender, Empfänger, Positionen und Bankdaten | Manueller Prüffall |
+| T3 | EÜR & Beleg-Anhang | Bezahlte Rechnung in EÜR übernehmen; Ausgabe mit Belegbild anlegen | Gewinn, USt-Zahllast und Monats-SVG aktualisieren sich; Beleg bleibt nach Reload abrufbar | Manueller Prüffall |
+| T4 | Steuerberater-CSV & Merge | Buchungsjournal als CSV exportieren; JSON-Backup & Merge ausführen | Korrekte deutsche Formatierung (`;`, Dezimalkomma); Merge erhält bestehende Einträge | Manueller Prüffall |
+| T5 | Syntax & Zero-CDN | Script-Syntax prüfen; HTML auf externe CDN-Links prüfen | 0 Syntaxfehler, 0 externe Ressourcen | Manueller Prüffall |
+
+## Zahlungseingänge und gemischte Steuersätze abbilden
+
+Angebote lassen sich einmal in eine Rechnung übernehmen. Teilzahlungen werden zum Zahlungstag anteilig nach Steuersatz verteilt. Steuerbefreiung nach § 19 UStG und 0 % bleiben getrennt. Storno markiert unbezahlte Belege intern. Keine Korrekturrechnung, E-Rechnung, verbindliche Steuerberechnung, DATEV- oder GoBD-Zusage.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
