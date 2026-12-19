@@ -131,7 +131,65 @@
       #printSheet { display: block !important; }
       .din-page { border: 0; padding: 0; }
     }
-  </style>
+
+    [hidden]{display:none!important}
+    :root{--signal:#633bd3;--key:#5536c5;--onkey:white;--ring:#502bb1}
+    :focus-visible{outline:3px solid var(--ring)!important;outline-offset:3px}
+    :is(button,input,textarea,select){max-width:100%;min-width:0}
+    button{touch-action:manipulation;justify-content:center;overflow-wrap:anywhere;transition:background-color .14s,transform .15s}
+    button:active:not(:disabled){transform:scale(.97);filter:brightness(.91);transition:none}
+    button:disabled{cursor:default}
+    dialog{max-width:calc(100vw - 20px)!important;max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--surface)}
+    :is(.card,.stack,.brand,header>*,nav,.row>*,.api-grid>*,.doc-grid>*,.builder-grid>*,.slide-grid>*,.poll-grid>*,main,section,aside){min-width:0;overflow-wrap:anywhere}
+    .card,nav,.brand,canvas,audio,video{max-width:100%}
+    nav.tabs,nav.view-tabs{flex-wrap:wrap;max-width:100%}
+    nav button[aria-selected=true]{font-weight:700}
+    .stage-title{color:var(--key)!important}
+    .brand h1{letter-spacing:-.02em}
+    .field-item,.field-row,.cal-nav,.top-actions,.toolbar{flex-wrap:wrap}
+    @media screen and (max-width:980px){
+      header.topbar,body>header{position:relative!important;top:auto;padding:10px 12px}
+      main.wrap,body>main{padding:12px}
+      .card{padding:14px}
+      .doc-grid,.slide-grid,.api-grid,.builder-grid,.poll-grid{grid-template-columns:minmax(0,1fr)}
+      .row>*{min-width:min(100%,165px)!important}
+      .brand{flex-wrap:wrap}
+      nav.tabs,nav.view-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));width:100%}
+      nav.tabs button,nav.view-tabs button{white-space:normal;padding:6px;line-height:1.25}
+      #workbookTitle{width:min(100%,15rem)!important}
+      .card:has(table),.card:has(canvas),.card:has(.month-grid){overflow-x:auto}
+      .scale-row{grid-template-columns:repeat(5,minmax(0,1fr))}
+      .slide-form{grid-template-columns:minmax(0,1fr)}
+    }
+    @media (pointer:coarse),(max-width:600px){
+      button,select,input:not([type=checkbox],[type=radio],[type=hidden]){min-height:44px}
+      button{min-width:min(44px,100%)}
+      input,select,textarea{font-size:1rem}
+    }
+    @media screen and (prefers-color-scheme:dark){
+      :root{color-scheme:dark;--bg:#14131c;--surface:#201f2c;--ink:#f6f5ff;--sub:#c6c3d6;--edge:#535164;--brand:#cabaff;--accent:#cdbfff;--deep:#e7dfff;--pale:#383059;--key:#d0c0ff;--ring:#e8c9ff;--teal:#7ce6ce;--teal-bg:#133e38;--teal-pale:#133e38;--error:#ffa7be;--error-pale:#53213a;--error-bg:#53213a;--amber:#ffd993;--amber-bg:#493413;--warn:#ffd993;--warn-pale:#493413;--blue:#abd2ff;--blue-bg:#1a3459;--sky:#abd2ff;--sky-bg:#1a3459;--shadow:0 2px 6px #0002}
+      body>header,header.topbar,dialog,.card,.panel,nav.tabs button[aria-selected=true],nav.view-tabs button[aria-selected=true],.sidebar,th,td,.stage-col,.kanban-col,.cal-cell,.month-cell,.page,.editor,.day-cell,.lane,.col,.column,.doc-item,.table-wrap{background-color:var(--surface)}
+      :is(.btn-primary,.primary,.brand-icon,.logo,.btn.primary,button.primary,button.active,.btn-p,.active .badge){background:#6741cc!important;color:white!important}
+      input,textarea,select,[contenteditable=true]{background-color:var(--bg);color:var(--ink)}
+      ::placeholder{color:var(--sub)}
+      .btn-pale:hover,button:not(.btn-primary):not(.primary):hover{background:var(--pale);color:var(--deep)}
+      .toast,#toast{background:#39314f;color:white}
+      .slide-canvas,.din-page{color:#211f28}
+    }
+    .field-controls{flex-wrap:wrap;max-width:100%}
+    .field-item>*{min-width:0;max-width:100%}
+    @media screen and (prefers-color-scheme:dark){
+      .month-cell.other,.cal-cell.other,.k-col,table.sheet-grid th,table.sheet-grid th:first-child,table.sheet-grid td:first-child,.field-item.active .field-type-badge{background:var(--bg)!important}
+      .cal-cell.today,table.sheet-grid td.selected,.month-cell:hover,.week-slot:hover,tr:hover td{background:var(--pale)!important}
+      .month-cell.today .day-num,.btn.primary,.btn.active,#btnTimerSave{background:#5135ad!important;color:#fff}
+      #btnTimerSave{background:#14604f!important}
+      button.active small,button[aria-pressed=true] small{color:inherit!important}
+    }
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}button:active{transform:none!important}}
+    @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body>header,header.topbar,dialog{background:var(--surface)!important;backdrop-filter:none!important}dialog::backdrop{background:#15121f}}
+    @media (prefers-contrast:more){:root{--edge:currentColor;--sub:var(--ink)}button,input,textarea,select{border:1px solid currentColor!important}}
+    @media print{dialog{overflow:visible;max-height:none;max-width:none}}
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -368,7 +426,7 @@
     const NODE_ID = uid();
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const fmtEur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
-    const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const round2 = (n) => Math.round((Number(n) || 0) * 100 + 1e-8) / 100;
 
     let toastTimer = null;
     function toast(msg) { const el = $("#toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600); }
@@ -473,7 +531,7 @@
     function clientById(id) { return state.clients.find(c => c.id === id); }
 
     function calcInvoiceTotals(inv) {
-      const ku = !!state.profile.kleinunternehmer;
+      const ku = inv.ku??!!state.profile.kleinunternehmer;
       let net = 0;
       const vatMap = {};
       (inv.items || []).forEach(it => {
@@ -488,19 +546,54 @@
     }
 
     function nextNumber(kind) {
-      const prefix = kind === "quote" ? "AN-2026-" : "RE-2026-";
+      const prefix = (kind==="quote"?"AN-":"RE-")+new Date().getFullYear()+"-";
       const nums = state.invoices.filter(i => i.number.startsWith(prefix)).map(i => parseInt(i.number.slice(prefix.length), 10) || 0);
       const next = (nums.length ? Math.max(...nums) : 0) + 1;
       return prefix + String(next).padStart(3, "0");
     }
 
     /* ===== Render Invoices ===== */
+    function balance(i){
+      return i.bookedToEuer||i.status==="void"?0:round2(calcInvoiceTotals(i).gross-(i.payments||[]).reduce((a,p)=>a+p.amount,0))
+    }
+    function today(){const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+    function convert(q){
+      if(q.kind!=="quote"||q.convertedTo||q.status==="void")return;
+      const i={...structuredClone(q),id:uid(),kind:"invoice",number:nextNumber("invoice"),date:today(),due:today(),status:"draft",source:q.number,updatedAt:Date.now()};
+      q.convertedTo=i.number;q.status="converted";state.invoices.unshift(i);return i
+    }
+    function payment(i,date,amount){
+      const open=balance(i),t=calcInvoiceTotals(i);
+      if(i.kind!=="invoice"||!Number.isFinite(amount)||round2(amount)!==amount||amount<=0||amount>open||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||date>today())return false;
+      const paid=round2(t.gross-open+amount),groups=new Map();
+      for(const row of i.items){
+        const rate=t.ku?0:+row.vat,net=round2(row.qty*row.price);
+        groups.set(rate,round2((groups.get(rate)||0)+net))
+      }
+      const id=uid(),rows=[];
+      let cumulative=0,allocated=0;
+      for(const [vatRate,net] of groups){
+        const gross=round2(net+(t.vatMap[vatRate]||0));
+        cumulative=round2(cumulative+gross);
+        const previous=state.ledger.filter(l=>l.invoiceId===i.id&&l.vatRate===vatRate);
+        const target=round2(paid*cumulative/t.gross)-allocated;
+        allocated=round2(allocated+target);
+        const part=round2(target-previous.reduce((a,l)=>a+l.gross,0));
+        const taxable=round2((gross?round2(target*net/gross):0)-previous.reduce((a,l)=>a+l.net,0));
+        if(part||taxable)rows.push({id:uid(),invoiceId:i.id,paymentId:id,type:"income",date,desc:i.number+" · "+(clientById(i.clientId)?.name||""),category:"Zahlung",net:taxable,vatRate,vat:round2(part-taxable),gross:part,ku:t.ku,receipt:null,updatedAt:Date.now()})
+      }
+      if(round2(rows.reduce((n,x)=>n+x.gross,0))!==amount)return false;
+      state.ledger.push(...rows);(i.payments??=[]).push({id,date,amount});
+      i.bookedToEuer=amount===open;i.status=i.bookedToEuer?"paid":"partial";i.updatedAt=Date.now();return true
+    }
     function renderInvoices() {
+      for(const inv of state.invoices){inv.ku??=!!state.profile.kleinunternehmer;if(inv.status!=="draft"){inv.sender??=structuredClone(state.profile);inv.recipient??=structuredClone(clientById(inv.clientId))}}
+
       $("#kuBadge").classList.toggle("hidden", !state.profile.kleinunternehmer);
       const invs = state.invoices.filter(i => i.kind === "invoice");
-      const openSum = invs.filter(i => i.status === "sent" || i.status === "overdue").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
+      const openSum = invs.filter(i => ["partial","sent","overdue"].includes(i.status)).reduce((a, i) => a + balance(i), 0);
       const paidSum = invs.filter(i => i.status === "paid").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
-      const quotesSum = state.invoices.filter(i => i.kind === "quote").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
+      const quotesSum = state.invoices.filter(i => i.kind === "quote"&&!i.convertedTo&&i.status!=="void").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
 
       $("#invKpis").innerHTML =
         '<div class="kpi-card"><div class="kpi-label">Offene Forderungen (Brutto)</div><div class="kpi-val">' + fmtEur.format(openSum) + '</div><div class="kpi-sub">Versendet / Überfällig</div></div>' +
@@ -508,7 +601,7 @@
         '<div class="kpi-card"><div class="kpi-label">Offene Angebote</div><div class="kpi-val">' + fmtEur.format(quotesSum) + '</div><div class="kpi-sub">' + state.invoices.filter(i => i.kind === "quote").length + ' Angebote</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Kundenstamm</div><div class="kpi-val">' + state.clients.length + '</div><div class="kpi-sub">Aktive Geschäftspartner</div></div>';
 
-      const statusLbl = { draft: ["Entwurf", "pill"], sent: ["Versendet", "pill"], paid: ["Bezahlt", "pill ok"], overdue: ["Überfällig", "pill warn"] };
+      const statusLbl = { partial:["Teilzahlung","pill warn"],void:["Storniert","pill"],converted:["Übernommen","pill ok"],draft: ["Entwurf", "pill"], sent: ["Versendet", "pill"], paid: ["Bezahlt", "pill ok"], overdue: ["Überfällig", "pill warn"] };
       let html = '<thead><tr><th>Nummer</th><th>Art</th><th>Kunde</th><th>Datum</th><th>Status</th><th class="num">Netto</th><th class="num">Brutto</th><th>Aktionen</th></tr></thead><tbody>';
       state.invoices.forEach(inv => {
         const cl = clientById(inv.clientId);
@@ -518,37 +611,40 @@
           '<td>' + (inv.kind === "quote" ? "Angebot" : "Rechnung") + '</td>' +
           '<td>' + esc(cl ? cl.name : "-") + '</td>' +
           '<td>' + esc(inv.date) + '</td>' +
-          '<td><span class="' + stCls + '">' + stText + '</span></td>' +
+          '<td><span class="' + stCls + '">' + stText + (inv.status==="partial"?" · Rest "+fmtEur.format(balance(inv)):"") + '</span></td>' +
           '<td class="num">' + fmtEur.format(t.net) + '</td>' +
           '<td class="num"><strong>' + fmtEur.format(t.gross) + '</strong></td>' +
           '<td style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<button class="btn sm" data-preview="' + inv.id + '">PDF</button>' +
-            '<button class="btn sm" data-edit-inv="' + inv.id + '">Bearbeiten</button>' +
-            (inv.kind === "invoice" && !inv.bookedToEuer ? '<button class="btn sm primary" data-book-euer="' + inv.id + '">→ EÜR</button>' : '') +
+            (inv.status==="draft"?'<button class="btn sm" data-edit-inv="'+esc(inv.id)+'">Bearbeiten</button>':'')+
+            (inv.kind==="quote"&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" data-convert="'+esc(inv.id)+'">Rechnung erstellen</button>':'')+
+            (inv.kind==="invoice"&&balance(inv)>0?'<button class="btn sm primary" data-book-euer="'+esc(inv.id)+'">Zahlung</button>':'')+
+            (!inv.payments?.length&&!inv.bookedToEuer&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" data-void="'+esc(inv.id)+'">Stornieren</button>':'')+
           '</td></tr>';
       });
       html += "</tbody>";
       $("#invoicesTable").innerHTML = html;
       $$("[data-preview]").forEach(b => b.onclick = () => openPrintPreview(state.invoices.find(i => i.id === b.dataset.preview)));
       $$("[data-edit-inv]").forEach(b => b.onclick = () => openInvoiceDialog(state.invoices.find(i => i.id === b.dataset.editInv)));
-      $$("[data-book-euer]").forEach(b => b.onclick = () => {
-        const inv = state.invoices.find(i => i.id === b.dataset.bookEuer); if (!inv) return;
-        const cl = clientById(inv.clientId);
-        const t = calcInvoiceTotals(inv);
-        inv.status = "paid"; inv.bookedToEuer = true; inv.updatedAt = Date.now();
-        state.ledger.push({ id: "lg-" + uid().slice(0, 6), type: "income", date: new Date().toISOString().slice(0, 10), desc: inv.number + " " + (cl ? cl.name : ""), category: "Beratung & Honorare", net: t.net, vatRate: t.ku ? 0 : 19, receipt: null, updatedAt: Date.now() });
-        markDirty(); renderAll(); toast(inv.number + " als Einnahme in EÜR gebucht.");
-      });
+      $$("[data-convert]").forEach(b=>b.onclick=()=>{const inv=convert(state.invoices.find(i=>i.id===b.dataset.convert));markDirty();renderAll();if(inv)openInvoiceDialog(inv)});
+      $$("[data-void]").forEach(b=>b.onclick=()=>{const i=state.invoices.find(i=>i.id===b.dataset.void);if(confirm("Unbezahlten Beleg intern stornieren? Eine gesonderte Rechnungskorrektur kann erforderlich sein.")){i.status="void";i.cancelledAt=today();markDirty();renderAll()}});
+      $$("[data-book-euer]").forEach(b=>b.onclick=()=>{
+        const i=state.invoices.find(x=>x.id===b.dataset.bookEuer);
+        const date=prompt("Zahlungseingang (JJJJ-MM-TT)",today());if(!date)return;
+        const text=prompt("Betrag in Euro · anteilig nach Steuersätzen",balance(i).toFixed(2));if(!text)return;
+        if(!payment(i,date,Number(text.replace(",","."))))return toast("Betrag oder Datum prüfen");
+        markDirty();renderAll();toast("Zahlung in der EÜR erfasst")
+      })
     }
 
     function buildDinHtml(inv) {
-      const p = state.profile, cl = clientById(inv.clientId) || { name: "", street: "", city: "" };
+      const p = inv.sender||state.profile, cl = inv.recipient||clientById(inv.clientId) || { name: "", street: "", city: "" };
       const t = calcInvoiceTotals(inv);
-      const docLabel = inv.kind === "quote" ? "Angebot" : "Rechnung";
+      const docLabel=(inv.status==="void"?"STORNIERT · ":"")+(inv.kind==="quote"?"Angebot":"Rechnung");
       let rowsHtml = "";
       (inv.items || []).forEach((it, idx) => {
         const ln = round2((Number(it.qty) || 0) * (Number(it.price) || 0));
-        rowsHtml += '<tr><td>' + (idx + 1) + '</td><td>' + esc(it.desc) + '</td><td class="num">' + it.qty + ' ' + esc(it.unit || "") + '</td><td class="num">' + fmtEur.format(it.price) + '</td><td class="num">' + (t.ku ? "0 %" : it.vat + " %") + '</td><td class="num">' + fmtEur.format(ln) + '</td></tr>';
+        rowsHtml += '<tr><td>' + (idx + 1) + '</td><td>' + esc(it.desc) + '</td><td class="num">' + it.qty + ' ' + esc(it.unit || "") + '</td><td class="num">' + fmtEur.format(it.price) + '</td><td class="num">' + (t.ku ? "befreit" : it.vat + " %") + '</td><td class="num">' + fmtEur.format(ln) + '</td></tr>';
       });
       let vatRows = "";
       Object.entries(t.vatMap).forEach(([rate, val]) => { vatRows += '<div><span>zzgl. ' + rate + ' % USt.</span><span>' + fmtEur.format(val) + '</span></div>'; });
@@ -562,8 +658,8 @@
         '<table class="din-table"><thead><tr><th>Pos.</th><th>Leistung / Beschreibung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">USt.</th><th class="num">Netto</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
         '<div class="din-totals"><div><span>Summe Netto</span><span>' + fmtEur.format(t.net) + '</span></div>' + vatRows +
         '<div class="grand"><span>Gesamtbetrag (Brutto)</span><span>' + fmtEur.format(t.gross) + '</span></div></div>' +
-        (t.ku ? '<p style="margin-top:14px;font-size:12px;color:#444;">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>' : '') +
-        '<p style="margin-top:16px;">Bitte überweisen Sie den Betrag unter Angabe der Belegnummer <strong>' + esc(inv.number) + '</strong> bis zum ' + esc(inv.due) + ' auf das unten angegebene Konto.</p>' +
+        (t.ku ? '<p style="margin-top:14px;font-size:12px;color:#444;">Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.</p>' : '') +
+        (inv.kind==="invoice"&&inv.status!=="void"?'<p>Offener Betrag '+fmtEur.format(balance(inv))+' · Beleg '+esc(inv.number)+'</p>':'')+
         '<div class="din-foot"><span>' + esc(p.company) + '<br>' + esc(p.street + ", " + p.city) + '</span><span>IBAN: ' + esc(p.iban) + '<br>' + esc(p.bank) + '</span><span>' + esc(p.email) + '<br>Steuer/USt-ID: ' + esc(p.taxId) + '</span></div></div>';
     }
 
@@ -581,8 +677,8 @@
       const sumInc = round2(inc.reduce((a, l) => a + Number(l.net || 0), 0));
       const sumExp = round2(exp.reduce((a, l) => a + Number(l.net || 0), 0));
       const profit = round2(sumInc - sumExp);
-      const ust = round2(inc.reduce((a, l) => a + Number(l.net || 0) * ((Number(l.vatRate) || 0) / 100), 0));
-      const vorsteuer = round2(exp.reduce((a, l) => a + Number(l.net || 0) * ((Number(l.vatRate) || 0) / 100), 0));
+      const ust = round2(inc.reduce((a, l) => a + (l.vat??round2(Number(l.net || 0) * ((Number(l.vatRate) || 0) / 100))), 0));
+      const vorsteuer = round2(exp.reduce((a, l) => a + (l.vat??round2(Number(l.net || 0) * ((Number(l.vatRate) || 0) / 100))), 0));
       const zahllast = round2(ust - vorsteuer);
 
       $("#euerKpis").innerHTML =
@@ -620,10 +716,10 @@
       const rows = [...state.ledger].filter(l => flt === "all" || l.type === flt).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
       let html = '<thead><tr><th>Datum</th><th>Buchungstext</th><th>Kategorie</th><th>USt.</th><th class="num">Netto</th><th class="num">Brutto</th><th>Beleg</th><th></th></tr></thead><tbody>';
       rows.forEach(l => {
-        const gross = round2(Number(l.net) * (1 + (Number(l.vatRate) || 0) / 100));
+        const gross = l.gross??round2(Number(l.net) * (1 + (Number(l.vatRate) || 0) / 100));
         const sign = l.type === "income" ? "+" : "−";
         const cls = l.type === "income" ? "color:var(--teal);font-weight:700;" : "color:var(--error);font-weight:700;";
-        const recHtml = l.receipt ? '<a href="' + l.receipt.dataUrl + '" download="' + esc(l.receipt.name) + '" class="btn sm">📎 ' + esc(l.receipt.name.slice(0, 14)) + '</a>' : '<span style="color:var(--sub);font-size:12px;">—</span>';
+        const recHtml = l.receipt&&/^data:(image\/(png|jpeg)|application\/pdf);base64,/.test(l.receipt.dataUrl) ? '<a href="' + esc(l.receipt.dataUrl) + '" download="' + esc(l.receipt.name) + '" class="btn sm">📎 ' + esc(l.receipt.name.slice(0, 14)) + '</a>' : '<span style="color:var(--sub);font-size:12px;">—</span>';
         html += '<tr><td>' + esc(l.date) + '</td><td><strong>' + esc(l.desc) + '</strong></td><td>' + esc(l.category) + '</td><td>' + l.vatRate + ' %</td>' +
           '<td class="num" style="' + cls + '">' + sign + ' ' + fmtEur.format(l.net) + '</td>' +
           '<td class="num">' + fmtEur.format(gross) + '</td><td>' + recHtml + '</td>' +
@@ -631,7 +727,7 @@
       });
       html += "</tbody>";
       $("#euerTable").innerHTML = html;
-      $$("[data-del-lg]").forEach(b => b.onclick = () => { state.ledger = state.ledger.filter(x => x.id !== b.dataset.delLg); markDirty(); renderAll(); });
+      $$("[data-del-lg]").forEach(b => b.onclick = () => { if(state.ledger.find(x=>x.id===b.dataset.delLg)?.invoiceId)return toast("Zahlung ist mit Rechnung verknüpft");if(!confirm("Buchung löschen?"))return;state.ledger = state.ledger.filter(x => x.id !== b.dataset.delLg); markDirty(); renderAll(); });
     }
 
     /* ===== Render Clients ===== */
@@ -681,6 +777,7 @@
       $("#iKind").value = kind;
       $("#iNumber").value = inv ? inv.number : nextNumber(kind);
       $("#iClient").value = inv ? inv.clientId : (state.clients[0] ? state.clients[0].id : "");
+      $("#iStatus").querySelector('option[value=paid]').disabled=true;
       $("#iStatus").value = inv ? inv.status : "draft";
       $("#iDate").value = inv ? inv.date : new Date().toISOString().slice(0, 10);
       $("#iDue").value = inv ? inv.due : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
@@ -727,6 +824,10 @@
       const id = $("#iId").value || "inv-" + uid().slice(0, 6);
       const prev = state.invoices.find(i => i.id === id);
       const item = { id, kind: $("#iKind").value, number: $("#iNumber").value.trim(), clientId: $("#iClient").value, status: $("#iStatus").value, date: $("#iDate").value, due: $("#iDue").value, bookedToEuer: prev ? !!prev.bookedToEuer : false, items: editingLines, updatedAt: Date.now() };
+      if(!item.number||state.invoices.some(x=>x.id!==id&&x.number.trim().toLowerCase()===item.number.toLowerCase()))return toast("Belegnummer fehlt oder ist bereits vergeben");
+      if(!item.items.length||item.items.some(x=>x.qty<=0||x.price<0||![19,7,0].includes(+x.vat)))return toast("Positionen prüfen");
+      if(item.status==="paid")return toast("Zahlungen separat über Zahlung erfassen");
+      item.ku=!!state.profile.kleinunternehmer;item.source=prev?.source;
       const idx = state.invoices.findIndex(i => i.id === id);
       if (idx >= 0) state.invoices[idx] = item; else state.invoices.unshift(item);
       markDirty(); renderAll(); $("#invoiceDialog").close();
@@ -764,7 +865,7 @@
       if (idx >= 0) state.clients[idx] = item; else state.clients.push(item);
       markDirty(); renderAll(); $("#clientDialog").close();
     };
-    $("#btnDelClient").onclick = () => { state.clients = state.clients.filter(c => c.id !== $("#clId").value); markDirty(); renderAll(); $("#clientDialog").close(); };
+    $("#btnDelClient").onclick = () => { if(state.invoices.some(x=>x.clientId===$("#clId").value))return toast("Kunde ist mit Belegen verknüpft");state.clients = state.clients.filter(c => c.id !== $("#clId").value); markDirty(); renderAll(); $("#clientDialog").close(); };
 
     $("#btnProfile").onclick = () => {
       const p = state.profile;
@@ -785,13 +886,13 @@
     $("#btnExpTaxCsv").onclick = () => {
       const header = "Umsatz (Brutto);Soll/Haben;WKZ;Belegdatum;Buchungstext;Kategorie;USt-Satz;Netto";
       const lines = state.ledger.map(l => {
-        const gross = round2(Number(l.net) * (1 + (Number(l.vatRate) || 0) / 100));
-        return [gross.toFixed(2).replace(".", ","), l.type === "income" ? "H" : "S", "EUR", l.date, l.desc.replace(/;/g, ","), l.category, l.vatRate + "%", Number(l.net).toFixed(2).replace(".", ",")].join(";");
+        const gross = l.gross??round2(Number(l.net) * (1 + (Number(l.vatRate) || 0) / 100));
+        return [gross.toFixed(2).replace(".", ","), l.type === "income" ? "H" : "S", "EUR", l.date, l.desc.replace(/;/g, ","), l.category, l.ku?"§ 19":l.vatRate + "%", Number(l.net).toFixed(2).replace(".", ",")].join(";");
       });
       download("euer-steuerberater-2026.csv", "\uFEFF" + [header, ...lines].join("\n"), "text/csv;charset=utf-8");
     };
     $("#btnExpJson").onclick = () => download("finanzbuch-backup.json", JSON.stringify(state, null, 2), "application/json");
-    $("#fileJsonReplace").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const p = JSON.parse(await f.text()); if (!Array.isArray(p.ledger)) throw new Error("Ungültig"); state = p; markDirty(); renderAll(); toast("Backup geladen."); $("#exportDialog").close(); } catch (err) { toast("Fehler: " + err.message); } e.target.value = ""; };
+    $("#fileJsonReplace").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const p = JSON.parse(await f.text()); if (!p.profile||![p.ledger,p.invoices,p.clients].every(a=>Array.isArray(a)&&a.every(x=>typeof x.id==="string"&&/^[\w.-]+$/.test(x.id)))||new Set(p.invoices.map(x=>x.number)).size!==p.invoices.length||p.invoices.some(i=>!Array.isArray(i.items)||i.items.some(x=>!Number.isFinite(+x.qty)||!Number.isFinite(+x.price)||![0,7,19].includes(+x.vat)))) throw new Error("Ungültig"); if(!confirm("Bestand durch geprüfte Sicherung ersetzen?"))return;state = p; markDirty(); renderAll(); toast("Backup geladen."); $("#exportDialog").close(); } catch (err) { toast("Fehler: " + err.message); } e.target.value = ""; };
     $("#fileJsonMerge").onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
@@ -811,85 +912,44 @@
       if (saved && Array.isArray(saved.ledger)) state = saved;
       renderAll();
     })();
-  
-  /* ===== Progressive WebMCP Adapter (W3C toolManager + Chrome modelContext) ===== */
-  (function registerWebMcpTools() {
-    const tools = [
-      {
-        name: "get_eur_summary",
-        title: "EÜR-Finanzübersicht",
-        description: "Berechnet Einnahmen, Ausgaben und vorläufigen Überschuss aus dem lokalen EÜR-Journal.",
-        inputSchema: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true, consequentialHint: false },
-        execute: async () => {
-          const ledger = (state && state.ledger) || [];
-          let incomeNet = 0, expenseNet = 0;
-          for (const e of ledger) {
-            if (e.type === "income") incomeNet += Number(e.net) || 0;
-            else expenseNet += Number(e.net) || 0;
-          }
-          return { entries: ledger.length, incomeNet: Math.round(incomeNet * 100) / 100, expenseNet: Math.round(expenseNet * 100) / 100, surplusNet: Math.round((incomeNet - expenseNet) * 100) / 100 };
-        }
-      },
-      {
-        name: "list_invoices",
-        title: "Rechnungen und Angebote auflisten",
-        description: "Listet lokale Rechnungen und Angebote mit Status und Summen.",
-        inputSchema: { type: "object", properties: { status: { type: "string" } } },
-        annotations: { readOnlyHint: true, consequentialHint: false },
-        execute: async (args = {}) => {
-          const list = ((state && state.invoices) || []).filter(inv => !args.status || inv.status === args.status);
-          return { count: list.length, invoices: list.map(inv => {
-            const totals = typeof calcInvoiceTotals === "function" ? calcInvoiceTotals(inv) : null;
-            return { id: inv.id, number: inv.number, kind: inv.kind, date: inv.date, due: inv.due, status: inv.status, gross: totals ? totals.gross : null };
-          }) };
-        }
-      }
-    ];
-    try {
-      Object.defineProperty(window, "__WEBMCP_TOOLS__", {
-        value: Object.freeze(tools.map(t => Object.freeze({
-          app: "invoice-finance-book",
-          name: t.name,
-          title: t.title,
-          description: t.description,
-          inputSchema: t.inputSchema,
-          annotations: t.annotations
-        }))),
-        writable: false,
-        configurable: true
-      });
-    } catch (_) {}
-    for (const t of tools) {
+
+
+  // Nur Zähler. Keine fremden Eingaben in gespeicherten Inhalten suchen.
+  (() => {
+    const register=(name,description,execute,schema={},readOnlyHint=true)=>{
+      const inputSchema={type:'object',properties:schema,additionalProperties:false,required:Object.keys(schema)};
+      const props={description,inputSchema,annotations:{readOnlyHint}};
       try {
-        if (typeof window !== "undefined" && window.toolManager && typeof window.toolManager.registerTool === "function") {
-          window.toolManager.registerTool({
-            name: t.name,
-            naturalLanguageProperties: {
-              title: t.title,
-              description: t.description,
-              inputSchema: t.inputSchema,
-              annotations: t.annotations
-            },
-            execute: t.execute
-          });
-        }
-      } catch (_) {}
-      try {
-        if (typeof document !== "undefined" && document.modelContext && typeof document.modelContext.registerTool === "function") {
-          document.modelContext.registerTool({
-            name: t.name,
-            description: t.description,
-            inputSchema: t.inputSchema,
-            annotations: t.annotations,
-            execute: t.execute
-          });
-        }
-      } catch (_) {}
-    }
+        const registered=typeof window.toolManager?.registerTool==='function'
+          ? window.toolManager.registerTool({name,naturalLanguageProperties:{...props,title:description},execute})
+          : document.modelContext?.registerTool?.({name,...props,execute});
+        Promise.resolve(registered).catch(()=>console.warn('Werkzeug nicht verfügbar',name))
+      } catch {console.warn('Werkzeug nicht verfügbar',name)}
+    };
+    register('get_eur_summary','Belege und Buchungen zählen',async(input={})=>{return {documents:state.invoices.length,entries:state.ledger.length}});
   })();
+
 
 })();
   </script>
+<script>
+  // Native Schaltflächen sowie per Tastatur erreichbare dynamische Zeilen
+  (() => {
+    const prepare = root => {
+      for (const el of root.querySelectorAll('button[title],.col-item,.doc-item,.deal-card,.task-card,.ev-chip,.post-chip,.note-item,.field-item,[draggable=true],.lib-item')) {
+        if(el.matches('button')){if(!el.getAttribute('aria-label') && el.textContent.trim().length<3) el.setAttribute('aria-label',el.title)}
+        else if(!el.hasAttribute('tabindex')){el.tabIndex=0;el.dataset.keyClick='';}
+      }
+    };
+    prepare(document);
+    new MutationObserver(rs=>{if(rs.some(r=>[...r.addedNodes].some(n=>n.nodeType===1)))prepare(document)}).observe(document.body,{subtree:true,childList:true});
+    document.addEventListener('keydown',e=>{
+      if(e.target.matches('[data-key-click]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click()}
+    });
+    let last;
+    document.addEventListener('click',e=>{if(!e.target.closest('dialog')) last=e.target.closest('button,[tabindex]')},true);
+    document.addEventListener('close',e=>{if(!document.querySelector('dialog[open]')&&last?.isConnected)last.focus()},true);
+  })();
+</script>
 </body>
 </html>
