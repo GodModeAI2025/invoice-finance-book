@@ -293,6 +293,7 @@
           <div class="field"><label for="iClient">Kunde</label><select id="iClient"></select></div>
           <div class="field"><label for="iStatus">Status</label><select id="iStatus"><option value="draft">Entwurf</option><option value="sent">Versendet</option><option value="paid">Bezahlt</option><option value="overdue">Überfällig</option></select></div>
           <div class="field"><label for="iDate">Belegdatum</label><input id="iDate" type="date" required></div>
+          <div class="field"><label for="serviceDate">Liefer- oder Leistungsdatum</label><input id="serviceDate" type="date"></div>
           <div class="field"><label for="iDue">Fällig bis / Gültig bis</label><input id="iDue" type="date" required></div>
         </div>
         <div class="line-items-wrap">
@@ -397,8 +398,8 @@
     <div class="dlg-head"><h2>Steuerberater-CSV, Backup &amp; Merge</h2><button class="btn sm" data-close>Schließen</button></div>
     <div class="dlg-body">
       <div style="border:1px solid var(--edge);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--bg);">
-        <h3 style="margin:0 0 6px;font-size:14.5px;color:var(--brand);">CSV-Export für Steuerberatung (DATEV-ähnlicher Buchungsstapel)</h3>
-        <p style="margin:0 0 10px;font-size:13px;color:var(--sub);">Exportiert alle EÜR-Buchungen mit Brutto, Soll/Haben-Kennzeichen, USt-Satz, Belegdatum und Kategorie.</p>
+        <h3 style="margin:0 0 6px;font-size:14.5px;color:var(--brand);">CSV für die Steuerberatung</h3>
+        <p style="margin:0 0 10px;font-size:13px;color:var(--sub);">Alle Buchungen mit Datum, Brutto, Soll/Haben-Kennzeichen, Steuer und Kategorie. Allgemeine CSV ohne DATEV-Zusage.</p>
         <button id="btnExpTaxCsv" class="btn primary sm">EÜR als Steuerberater-CSV exportieren</button>
       </div>
       <div style="border:1px solid var(--edge);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--bg);">
@@ -424,7 +425,7 @@
     const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
     const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
     const NODE_ID = uid();
-    const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const fmtEur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
     const round2 = (n) => Math.round((Number(n) || 0) * 100 + 1e-8) / 100;
 
@@ -440,20 +441,37 @@
         req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
       });
     }
-    async function saveData(data) {
-      try {
-        const db = await openDb();
-        await new Promise((res, rej) => { const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put({ key: "current", data }); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
-      } catch { try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch {} }
+    let storedAt=null;
+    async function saveData(data){
+      let db;
+      try{db=await openDb()}catch{}
+      if(!db){
+        const previous=JSON.parse(localStorage.getItem(LS_KEY)||"null");
+        if((previous?.updatedAt??null)!==storedAt)throw Error("Anderer Datenstand");
+        localStorage.setItem(LS_KEY,JSON.stringify(data))
+      }else try{
+        await new Promise((res,rej)=>{
+          const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),read=store.get("current");
+          read.onsuccess=()=>{
+            if(read.result&&(read.result.data.updatedAt??null)!==storedAt)return tx.abort();
+            store.put({key:"current",data})
+          };
+          tx.oncomplete=res;tx.onerror=tx.onabort=()=>rej(tx.error||Error("Speicherkonflikt"))
+        })
+      }finally{db.close()}
+      storedAt=data.updatedAt
     }
-    async function loadData() {
-      try {
-        const db = await openDb();
-        const r = await new Promise((res, rej) => { const tx = db.transaction(STORE, "readonly"); const q = tx.objectStore(STORE).get("current"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-        if (r && r.data) return r.data;
-      } catch {}
-      try { const raw = localStorage.getItem(LS_KEY); if (raw) return JSON.parse(raw); } catch {}
-      return null;
+    async function loadData(){
+      let db;
+      try{
+        db=await openDb();
+        const r=await new Promise((res,rej)=>{
+          const q=db.transaction(STORE,"readonly").objectStore(STORE).get("current");
+          q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)
+        });
+        if(r?.data)return r.data
+      }catch{}finally{db?.close()}
+      try{return JSON.parse(localStorage.getItem(LS_KEY)||"null")}catch{return null}
     }
 
     function createSampleFinance() {
@@ -508,24 +526,38 @@
     let saveTimer = null;
 
     const bc = "BroadcastChannel" in window ? new BroadcastChannel("invoice-finance-book-sync") : null;
-    if (bc) {
-      bc.onmessage = (ev) => {
-        if (ev.data && ev.data.sender !== NODE_ID && ev.data.state && ev.data.state.updatedAt > state.updatedAt) {
-          state = ev.data.state; renderAll();
-        }
-      };
+    let dirty=false,writing=false;
+    if(bc)bc.onmessage=async({data})=>{
+      if(!data||data.sender===NODE_ID||data.type!=="refresh")return;
+      const current=await loadData();
+      if(!current||current.updatedAt===storedAt)return;
+      if(dirty||writing||document.querySelector("dialog[open]")){
+        toast("Anderer Tab geändert. Vor dem Neuladen JSON sichern.");return
+      }
+      storedAt=current.updatedAt;state=current;renderAll()
+    };
+    window.addEventListener("beforeunload",e=>{if(dirty||writing){e.preventDefault();e.returnValue=""}});
+    async function flush(){
+      if(writing||!dirty)return;
+      writing=true;const snapshot=structuredClone(state),pill=$("#saveStatus");
+      try{
+        await saveData(snapshot);
+        dirty=state.updatedAt!==snapshot.updatedAt;
+        if(!dirty){pill.className="pill ok";pill.textContent="Lokal gespeichert"}
+        bc?.postMessage({sender:NODE_ID,type:"refresh"})
+      }catch{
+        pill.className="pill";pill.textContent="Nicht gespeichert · JSON sichern";
+        toast("Speicherfehler oder neuerer Datenstand. Bitte JSON sichern.")
+      }finally{
+        writing=false;
+        if(state.updatedAt!==snapshot.updatedAt)flush()
+      }
     }
-
-    function markDirty() {
-      state.updatedAt = Date.now();
-      const pill = $("#saveStatus");
-      pill.className = "pill"; pill.innerHTML = '<span class="dot"></span>Speichere...';
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(async () => {
-        await saveData(state);
-        pill.className = "pill ok"; pill.innerHTML = '<span class="dot"></span>Lokal gespeichert';
-        if (bc) bc.postMessage({ sender: NODE_ID, state });
-      }, 200);
+    function markDirty(){
+      state.updatedAt=Math.max((Number(state.updatedAt)||0)+1,Date.now());
+      dirty=true;
+      $("#saveStatus").className="pill";$("#saveStatus").textContent="Speichere …";
+      clearTimeout(saveTimer);saveTimer=setTimeout(flush,60)
     }
 
     function clientById(id) { return state.clients.find(c => c.id === id); }
@@ -560,7 +592,7 @@
     function convert(q){
       if(q.kind!=="quote"||q.convertedTo||q.status==="void")return;
       const i={...structuredClone(q),id:uid(),kind:"invoice",number:nextNumber("invoice"),date:today(),due:today(),status:"draft",source:q.number,updatedAt:Date.now()};
-      q.convertedTo=i.number;q.status="converted";state.invoices.unshift(i);return i
+      q.convertedTo=i.number;q.status="converted";q.updatedAt=Date.now();state.invoices.unshift(i);return i
     }
     function payment(i,date,amount){
       const open=balance(i),t=calcInvoiceTotals(i);
@@ -627,7 +659,7 @@
       $$("[data-preview]").forEach(b => b.onclick = () => openPrintPreview(state.invoices.find(i => i.id === b.dataset.preview)));
       $$("[data-edit-inv]").forEach(b => b.onclick = () => openInvoiceDialog(state.invoices.find(i => i.id === b.dataset.editInv)));
       $$("[data-convert]").forEach(b=>b.onclick=()=>{const inv=convert(state.invoices.find(i=>i.id===b.dataset.convert));markDirty();renderAll();if(inv)openInvoiceDialog(inv)});
-      $$("[data-void]").forEach(b=>b.onclick=()=>{const i=state.invoices.find(i=>i.id===b.dataset.void);if(confirm("Unbezahlten Beleg intern stornieren? Eine gesonderte Rechnungskorrektur kann erforderlich sein.")){i.status="void";i.cancelledAt=today();markDirty();renderAll()}});
+      $$("[data-void]").forEach(b=>b.onclick=()=>{const i=state.invoices.find(i=>i.id===b.dataset.void);if(confirm("Unbezahlten Beleg intern stornieren? Eine gesonderte Rechnungskorrektur kann erforderlich sein.")){i.status="void";i.cancelledAt=today();i.updatedAt=Date.now();markDirty();renderAll()}});
       $$("[data-book-euer]").forEach(b=>b.onclick=()=>{
         const i=state.invoices.find(x=>x.id===b.dataset.bookEuer);
         const date=prompt("Zahlungseingang (JJJJ-MM-TT)",today());if(!date)return;
@@ -640,11 +672,11 @@
     function buildDinHtml(inv) {
       const p = inv.sender||state.profile, cl = inv.recipient||clientById(inv.clientId) || { name: "", street: "", city: "" };
       const t = calcInvoiceTotals(inv);
-      const docLabel=(inv.status==="void"?"STORNIERT · ":"")+(inv.kind==="quote"?"Angebot":"Rechnung");
+      const docLabel=(inv.status==="void"?"STORNIERT · ":inv.status==="draft"?"ENTWURF · ":"")+(inv.kind==="quote"?"Angebot":"Rechnung");
       let rowsHtml = "";
       (inv.items || []).forEach((it, idx) => {
         const ln = round2((Number(it.qty) || 0) * (Number(it.price) || 0));
-        rowsHtml += '<tr><td>' + (idx + 1) + '</td><td>' + esc(it.desc) + '</td><td class="num">' + it.qty + ' ' + esc(it.unit || "") + '</td><td class="num">' + fmtEur.format(it.price) + '</td><td class="num">' + (t.ku ? "befreit" : it.vat + " %") + '</td><td class="num">' + fmtEur.format(ln) + '</td></tr>';
+        rowsHtml += '<tr><td>' + (idx + 1) + '</td><td>' + esc(it.desc) + '</td><td class="num">' + esc(it.qty) + ' ' + esc(it.unit || "") + '</td><td class="num">' + fmtEur.format(it.price) + '</td><td class="num">' + (t.ku ? "befreit" : esc(it.vat) + " %") + '</td><td class="num">' + fmtEur.format(ln) + '</td></tr>';
       });
       let vatRows = "";
       Object.entries(t.vatMap).forEach(([rate, val]) => { vatRows += '<div><span>zzgl. ' + rate + ' % USt.</span><span>' + fmtEur.format(val) + '</span></div>'; });
@@ -653,8 +685,9 @@
         '<strong>' + esc(cl.name) + '</strong><br>' + (cl.contact ? esc(cl.contact) + "<br>" : "") + esc(cl.street) + '<br>' + esc(cl.city) + '</div>' +
         '<div class="din-meta"><strong style="font-size:18px;color:#613bd6;">' + docLabel + ' ' + esc(inv.number) + '</strong><br>' +
         'Datum: ' + esc(inv.date) + '<br>' + (inv.kind === "quote" ? "Gültig bis: " : "Fällig bis: ") + esc(inv.due) + '<br>' +
-        (p.taxId ? "USt-IdNr.: " + esc(p.taxId) : "") + '</div></div>' +
-        '<p>Sehr geehrte Damen und Herren,<br>vielen Dank für die angenehme Zusammenarbeit. Nachfolgend stellen wir Ihnen unsere Leistungen in Rechnung:</p>' +
+        (inv.serviceDate?"Leistungsdatum "+esc(inv.serviceDate)+"<br>":"")+
+        (p.taxId ? "Steuer-Nr. / USt-IdNr. " + esc(p.taxId) : "") + '</div></div>' +
+        (inv.kind==="quote"?"<p>Vielen Dank für Ihre Anfrage. Wir bieten Ihnen folgende Leistungen an.</p>":inv.status==="void"?"<p>Dieser Beleg wurde intern storniert.</p>":"<p>Wir stellen Ihnen die folgenden Leistungen in Rechnung.</p>") +
         '<table class="din-table"><thead><tr><th>Pos.</th><th>Leistung / Beschreibung</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="num">USt.</th><th class="num">Netto</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
         '<div class="din-totals"><div><span>Summe Netto</span><span>' + fmtEur.format(t.net) + '</span></div>' + vatRows +
         '<div class="grand"><span>Gesamtbetrag (Brutto)</span><span>' + fmtEur.format(t.gross) + '</span></div></div>' +
@@ -720,7 +753,7 @@
         const sign = l.type === "income" ? "+" : "−";
         const cls = l.type === "income" ? "color:var(--teal);font-weight:700;" : "color:var(--error);font-weight:700;";
         const recHtml = l.receipt&&/^data:(image\/(png|jpeg)|application\/pdf);base64,/.test(l.receipt.dataUrl) ? '<a href="' + esc(l.receipt.dataUrl) + '" download="' + esc(l.receipt.name) + '" class="btn sm">📎 ' + esc(l.receipt.name.slice(0, 14)) + '</a>' : '<span style="color:var(--sub);font-size:12px;">—</span>';
-        html += '<tr><td>' + esc(l.date) + '</td><td><strong>' + esc(l.desc) + '</strong></td><td>' + esc(l.category) + '</td><td>' + l.vatRate + ' %</td>' +
+        html += '<tr><td>' + esc(l.date) + '</td><td><strong>' + esc(l.desc) + '</strong></td><td>' + esc(l.category) + '</td><td>' + (l.ku?"§ 19":esc(l.vatRate)+" %") + '</td>'  +
           '<td class="num" style="' + cls + '">' + sign + ' ' + fmtEur.format(l.net) + '</td>' +
           '<td class="num">' + fmtEur.format(gross) + '</td><td>' + recHtml + '</td>' +
           '<td><button class="btn sm danger" data-del-lg="' + l.id + '">×</button></td></tr>';
@@ -779,7 +812,8 @@
       $("#iClient").value = inv ? inv.clientId : (state.clients[0] ? state.clients[0].id : "");
       $("#iStatus").querySelector('option[value=paid]').disabled=true;
       $("#iStatus").value = inv ? inv.status : "draft";
-      $("#iDate").value = inv ? inv.date : new Date().toISOString().slice(0, 10);
+      $("#iDate").value=inv?inv.date:today();
+      $("#serviceDate").value=inv?.serviceDate||"";
       $("#iDue").value = inv ? inv.due : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
       editingLines = inv ? inv.items.map(x => ({ ...x })) : [{ desc: "Beratungsleistung", qty: 1, unit: "Tag", price: 1500, vat: 19 }];
       $("#btnDelInvoice").classList.toggle("hidden", !inv);
@@ -827,12 +861,28 @@
       if(!item.number||state.invoices.some(x=>x.id!==id&&x.number.trim().toLowerCase()===item.number.toLowerCase()))return toast("Belegnummer fehlt oder ist bereits vergeben");
       if(!item.items.length||item.items.some(x=>x.qty<=0||x.price<0||![19,7,0].includes(+x.vat)))return toast("Positionen prüfen");
       if(item.status==="paid")return toast("Zahlungen separat über Zahlung erfassen");
+      if(prev&&prev.status!=="draft")return toast("Beleg hat sich geändert. Bitte neu öffnen.");
+      if(!clientById(item.clientId)||item.due<item.date)return toast("Kunde und Zahlungsfrist prüfen");
+      item.serviceDate=$("#serviceDate").value;
       item.ku=!!state.profile.kleinunternehmer;item.source=prev?.source;
+      if(item.source&&item.kind!=="invoice")return toast("Aus einem Angebot entsteht eine Rechnung");
+      if(item.kind==="invoice"&&!item.ku&&item.status!=="draft"&&!item.serviceDate)return toast("Bitte Leistungsdatum ergänzen");
+      if(prev?.source){
+        const quote=state.invoices.find(x=>x.number===prev.source);
+        if(quote){quote.convertedTo=item.number;quote.updatedAt=Date.now()}
+      }
       const idx = state.invoices.findIndex(i => i.id === id);
       if (idx >= 0) state.invoices[idx] = item; else state.invoices.unshift(item);
       markDirty(); renderAll(); $("#invoiceDialog").close();
     };
-    $("#btnDelInvoice").onclick = () => { state.invoices = state.invoices.filter(i => i.id !== $("#iId").value); markDirty(); renderAll(); $("#invoiceDialog").close(); };
+    $("#btnDelInvoice").onclick = () => {
+      const draft=state.invoices.find(x=>x.id===$("#iId").value);
+      if(!draft||draft.status!=="draft"||!confirm("Entwurf endgültig löschen?"))return;
+      if(draft.source){
+        const quote=state.invoices.find(x=>x.number===draft.source&&x.convertedTo===draft.number);
+        if(quote){delete quote.convertedTo;quote.status="sent";quote.updatedAt=Date.now()}
+      }
+      state.invoices = state.invoices.filter(i => i.id !== $("#iId").value); markDirty(); renderAll(); $("#invoiceDialog").close(); };
     $("#btnDoPrint").onclick = () => { $("#previewDialog").close(); setTimeout(() => window.print(), 120); };
 
     $("#euerFilterType").onchange = renderEuer;
@@ -846,11 +896,14 @@
       let receipt = null;
       const f = $("#bReceipt").files[0];
       if (f) {
+        if(!["image/jpeg","image/png","application/pdf"].includes(f.type))return toast("Bitte PDF, PNG oder JPEG auswählen");
         receipt = await new Promise((res) => {
           const fr = new FileReader();
           fr.onload = () => res({ name: f.name, type: f.type, dataUrl: fr.result });
+          fr.onerror=fr.onabort=()=>res(null);
           fr.readAsDataURL(f);
         });
+        if(!receipt)return toast("Beleg konnte nicht gelesen werden");
       }
       state.ledger.push({ id: "lg-" + uid().slice(0, 6), type: $("#bType").value, date: $("#bDate").value, desc: $("#bDesc").value.trim(), category: $("#bCat").value, net: Number($("#bNet").value || 0), vatRate: Number($("#bVat").value || 0), receipt, updatedAt: Date.now() });
       markDirty(); renderAll(); $("#bookingDialog").close(); toast("Buchung gespeichert.");
@@ -884,32 +937,69 @@
     $$("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
 
     $("#btnExpTaxCsv").onclick = () => {
+      const csv=v=>'"'+String(v??"").replaceAll('"','""')+'"';
       const header = "Umsatz (Brutto);Soll/Haben;WKZ;Belegdatum;Buchungstext;Kategorie;USt-Satz;Netto";
       const lines = state.ledger.map(l => {
         const gross = l.gross??round2(Number(l.net) * (1 + (Number(l.vatRate) || 0) / 100));
-        return [gross.toFixed(2).replace(".", ","), l.type === "income" ? "H" : "S", "EUR", l.date, l.desc.replace(/;/g, ","), l.category, l.ku?"§ 19":l.vatRate + "%", Number(l.net).toFixed(2).replace(".", ",")].join(";");
+        return [gross.toFixed(2).replace(".", ","), l.type === "income" ? "H" : "S", "EUR", l.date, csv(l.desc), csv(l.category), l.ku?"§ 19":l.vatRate + "%", Number(l.net).toFixed(2).replace(".", ",")].join(";");
       });
-      download("euer-steuerberater-2026.csv", "\uFEFF" + [header, ...lines].join("\n"), "text/csv;charset=utf-8");
+      download("euer-steuerberater.csv", "\uFEFF" + [header, ...lines].join("\n"), "text/csv;charset=utf-8");
     };
     $("#btnExpJson").onclick = () => download("finanzbuch-backup.json", JSON.stringify(state, null, 2), "application/json");
-    $("#fileJsonReplace").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { const p = JSON.parse(await f.text()); if (!p.profile||![p.ledger,p.invoices,p.clients].every(a=>Array.isArray(a)&&a.every(x=>typeof x.id==="string"&&/^[\w.-]+$/.test(x.id)))||new Set(p.invoices.map(x=>x.number)).size!==p.invoices.length||p.invoices.some(i=>!Array.isArray(i.items)||i.items.some(x=>!Number.isFinite(+x.qty)||!Number.isFinite(+x.price)||![0,7,19].includes(+x.vat)))) throw new Error("Ungültig"); if(!confirm("Bestand durch geprüfte Sicherung ersetzen?"))return;state = p; markDirty(); renderAll(); toast("Backup geladen."); $("#exportDialog").close(); } catch (err) { toast("Fehler: " + err.message); } e.target.value = ""; };
-    $("#fileJsonMerge").onchange = async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      try {
-        const p = JSON.parse(await f.text());
-        let n = 0;
-        [["clients", state.clients, p.clients], ["invoices", state.invoices, p.invoices], ["ledger", state.ledger, p.ledger]].forEach(([, loc, inc]) => {
-          (inc || []).forEach(it => { const ex = loc.find(x => x.id === it.id); if (!ex) { loc.push(it); n++; } else if ((it.updatedAt || 0) > (ex.updatedAt || 0)) { Object.assign(ex, it); n++; } });
-        });
-        markDirty(); renderAll(); toast(n + " Einträge zusammengeführt."); $("#exportDialog").close();
-      } catch (err) { toast("Fehler: " + err.message); }
-      e.target.value = "";
-    };
-    $("#btnResetSample").onclick = () => { state = createSampleFinance(); markDirty(); renderAll(); toast("Beispieldaten geladen."); $("#exportDialog").close(); };
+    function validateBackup(p){
+      const ids=a=>Array.isArray(a)&&a.every(x=>typeof x?.id==="string"&&/^[\w.-]+$/.test(x.id))&&new Set(a.map(x=>x.id)).size===a.length;
+      if(!p?.profile||![p.ledger,p.invoices,p.clients].every(ids))throw Error("Unvollständige Sicherung");
+      if(p.clients.some(c=>typeof c.name!=="string"))throw Error("Kunden prüfen");
+      const numbers=new Set();
+      for(const i of p.invoices){
+        const key=typeof i.number==="string"&&i.number.trim().toLowerCase();
+        if(!key||numbers.has(key))throw Error("Belegnummer fehlt oder ist doppelt");
+        numbers.add(key);
+        if(!Array.isArray(i.items)||i.items.some(x=>!Number.isFinite(+x.qty)||!Number.isFinite(+x.price)||![0,7,19].includes(+x.vat)))throw Error("Positionen prüfen");
+        if(i.payments){
+          if(!ids(i.payments))throw Error("Doppelte Zahlung");
+          for(const pay of i.payments){
+            const rows=p.ledger.filter(x=>x.invoiceId===i.id&&x.paymentId===pay.id&&x.date===pay.date);
+            if(!Number.isFinite(pay.amount)||pay.amount<=0||round2(rows.reduce((a,x)=>a+x.gross,0))!==pay.amount)throw Error("Zahlung und Journal stimmen nicht überein")
+          }
+        }
+      }
+      for(const row of p.ledger){
+        if(![0,7,19].includes(+row.vatRate)||!Number.isFinite(+row.net)||typeof row.date!=="string"||row.gross!=null&&!Number.isFinite(row.gross)||row.vat!=null&&!Number.isFinite(row.vat))throw Error("Buchung prüfen");
+        if(row.invoiceId&&!p.invoices.some(i=>i.id===row.invoiceId&&i.payments?.some(x=>x.id===row.paymentId)))throw Error("Zahlung ohne Rechnung")
+      }
+    }
+    async function importBackup(e,merge){
+      const f=e.target.files[0];if(!f)return;
+      try{
+        const data=JSON.parse(await f.text());
+        let next=data;
+        if(merge){
+          next=structuredClone(state);
+          for(const key of ["clients","ledger","invoices"]){
+            const index=new Map(next[key].map(x=>[x.id,x]));
+            for(const item of data[key]||[]){
+              const old=index.get(item.id);
+              if(!old||item.updatedAt>old.updatedAt)index.set(item.id,item)
+            }
+            next[key]=Array.from(index.values())
+          }
+        }
+        validateBackup(next);
+        if(!confirm(merge?"Sicherung mit aktuellem Bestand zusammenführen?":"Aktuellen Bestand durch Sicherung ersetzen?"))return;
+        const previous=state;
+        try{state=next;renderAll()}catch(error){state=previous;renderAll();throw error}
+        markDirty();$("#exportDialog").close()
+      }catch(err){toast("Import abgebrochen. "+err.message)}
+      finally{e.target.value=""}
+    }
+    $("#fileJsonReplace").onchange=e=>importBackup(e,false);
+    $("#fileJsonMerge").onchange=e=>importBackup(e,true);
+    $("#btnResetSample").onclick=()=>{if(confirm("Daten durch Beispiele ersetzen?")){state=createSampleFinance();markDirty();renderAll();$("#exportDialog").close()}};
 
     (async () => {
       const saved = await loadData();
-      if (saved && Array.isArray(saved.ledger)) state = saved;
+      if(saved&&Array.isArray(saved.ledger)){state=saved;storedAt=saved.updatedAt??null}
       renderAll();
     })();
 

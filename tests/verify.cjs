@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='get state(){return state},payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty'
+const hooks='get state(){return state},payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty,validateBackup'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -63,6 +63,21 @@ async function main(engine){
  await p.waitForTimeout(330);await p.reload();await p.waitForFunction(()=>testApi.state.invoices[0]?.status==='partial')
  await click('[data-preview]:first-of-type'.replace(':first-of-type','')+' >> nth=0')
  assert.match(await txt('#printSheet'),/226/)
+ await p.keyboard.press('Escape')
+ assert.deepEqual(await p.evaluate(()=>{
+   const {state,validateBackup,buildDinHtml}=testApi
+   validateBackup(state)
+   const errors=[]
+   for(const edit of [s=>s.invoices[0].number=s.invoices[1].number,s=>s.ledger.pop()]){
+     const backup=structuredClone(state);edit(backup)
+     try{validateBackup(backup)}catch{errors.push(true)}
+   }
+   return [...errors,buildDinHtml(state.invoices.find(i=>i.kind==='quote')).includes('bieten'),buildDinHtml({...state.invoices[0],serviceDate:'2026-02-02'}).includes('Leistungsdatum 2026-02-02')]
+ }),[true,true,true,true])
+ await click('#btnExport')
+ const dl=p.waitForEvent('download');await click('#btnExpTaxCsv')
+ const csv=fs.readFileSync(await (await dl).path(),'utf8')
+ assert.equal(csv.split('\n').filter(l=>l.includes('2026-01-03')).length,3)
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  console.log(engine,'OK')
  }finally{await browser.close()}
