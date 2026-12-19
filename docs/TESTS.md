@@ -37,3 +37,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Für eine reguläre Rechnung das Leistungsdatum vor Abschluss oder Zahlung eintragen. Nach Auswahl von Datum und Betrag wird der Zahlungseingang im Journal erfasst. Eine irrtümliche Zahlung über die zugehörige Aktion mit Datum und Grund gegenbuchen. Zur Korrektur des Betrags anschließend die richtige Zahlung buchen. Der Ursprungsbeleg bleibt erhalten. Für neue Buchungen gilt spätestens der heutige Kalendertag. Später datierte Altposten bleiben bis zum Buchungstag im Journal als zurückgestellt gekennzeichnet und im JSON erhalten. Die Steuerberater-CSV berücksichtigt nur bereits wirksame Vorgänge. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Umwandlung erst beim Speichern abschließen
+
+Ein abgebrochener Rechnungsentwurf lässt das Angebot und die nächste Nummer unverändert. Die Aktionen nennen den zugehörigen Beleg.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
