@@ -257,6 +257,7 @@
   <main class="wrap">
     <!-- INVOICES & QUOTES -->
     <section id="view-invoices" aria-label="Rechnungen und Angebote">
+      <p role="status" id="dateWarning" hidden></p>
       <div id="invKpis" class="kpi-grid"></div>
       <div class="card">
         <div class="toolbar-row">
@@ -633,8 +634,16 @@
     }
 
     /* ===== Render Invoices ===== */
+    const posted=row=>dateOk(row.date)&&row.date<=today();
+    const deferred=i=>i.payments?.some(p=>!posted(p));
     function balance(i){
-      return i.bookedToEuer||i.status==="void"?0:round2(calcInvoiceTotals(i).gross-(i.payments||[]).reduce((a,p)=>a+p.amount,0))
+      if(i.status==="void"||!i.payments?.length&&i.bookedToEuer)return 0;
+      return round2(calcInvoiceTotals(i).gross-(i.payments||[]).filter(posted).reduce((a,p)=>a+p.amount,0))
+    }
+    function statusOnDate(i){
+      if(!deferred(i))return i.status;
+      const left=balance(i);
+      return left===0?"paid":left===calcInvoiceTotals(i).gross?"sent":"partial"
     }
     function today(){const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
     function convert(q){
@@ -642,7 +651,7 @@
       const i={...structuredClone(q),sender:undefined,recipient:undefined,id:uid(),kind:"invoice",number:nextNumber("invoice"),date:today(),due:today(),status:"draft",source:q.number,updatedAt:Date.now()};
       q.convertedTo=i.number;q.status="converted";q.updatedAt=Date.now();state.invoices.unshift(i);return i
     }
-    const dateOk=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+    const dateOk=d=>typeof d==="string"&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
     function completionIssue(i){
       if(i.kind!=="invoice")return "";
       if(!i.ku&&!dateOk(i.serviceDate))return "Bitte zuerst das Leistungsdatum der Rechnung ergänzen.";
@@ -653,11 +662,11 @@
       return ""
     }
     function reversible(i){
-      return (i.payments||[]).filter(p=>p.amount>0&&!i.payments.some(x=>x.reversalOf===p.id))
+      return deferred(i)?[]:(i.payments||[]).filter(p=>p.amount>0&&!i.payments.some(x=>x.reversalOf===p.id))
     }
     function reversePayment(i,paymentId,date,reason){
       const original=reversible(i).find(p=>p.id===paymentId);
-      if(!original||!dateOk(date)||date<original.date||!reason?.trim())return false;
+      if(!original||!posted({date})||date<original.date||!reason?.trim())return false;
       const rows=state.ledger.filter(r=>r.invoiceId===i.id&&r.paymentId===paymentId);
       if(!rows.length||round2(rows.reduce((a,r)=>a+r.gross,0))!==original.amount)return false;
       const id=uid();
@@ -669,9 +678,9 @@
       return true
     }
     function payment(i,date,amount){
-      if(completionIssue(i))return false;
+      if(completionIssue(i)||deferred(i))return false;
       const open=balance(i),t=calcInvoiceTotals(i);
-      if(i.kind!=="invoice"||!Number.isFinite(amount)||round2(amount)!==amount||amount<=0||amount>open||!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date||date>today())return false;
+      if(i.kind!=="invoice"||!Number.isFinite(amount)||round2(amount)!==amount||amount<=0||amount>open||!posted({date}))return false;
       const paid=round2(t.gross-open+amount),groups=new Map();
       for(const row of i.items){
         const rate=t.ku?0:+row.vat,net=round2(row.qty*row.price);
@@ -698,13 +707,13 @@
 
       $("#kuBadge").classList.toggle("hidden", !state.profile.kleinunternehmer);
       const invs = state.invoices.filter(i => i.kind === "invoice");
-      const openSum = invs.filter(i => ["partial","sent","overdue"].includes(i.status)).reduce((a, i) => a + balance(i), 0);
-      const paidSum = invs.filter(i => i.status === "paid").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
+      const openSum = invs.filter(i => ["partial","sent","overdue"].includes(statusOnDate(i))).reduce((a, i) => a + balance(i), 0);
+      const paidSum = invs.filter(i => statusOnDate(i) === "paid").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
       const quotesSum = state.invoices.filter(i => i.kind === "quote"&&!i.convertedTo&&i.status!=="void").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
 
       $("#invKpis").innerHTML =
         '<div class="kpi-card"><div class="kpi-label">Offene Forderungen (Brutto)</div><div class="kpi-val">' + fmtEur.format(openSum) + '</div><div class="kpi-sub">Versendet / Überfällig</div></div>' +
-        '<div class="kpi-card"><div class="kpi-label">Bezahlte Rechnungen</div><div class="kpi-val pos">' + fmtEur.format(paidSum) + '</div><div class="kpi-sub">' + invs.filter(i => i.status === "paid").length + ' bezahlt</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Bezahlte Rechnungen</div><div class="kpi-val pos">' + fmtEur.format(paidSum) + '</div><div class="kpi-sub">' + invs.filter(i => statusOnDate(i) === "paid").length + ' bezahlt</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Offene Angebote</div><div class="kpi-val">' + fmtEur.format(quotesSum) + '</div><div class="kpi-sub">' + state.invoices.filter(i => i.kind === "quote").length + ' Angebote</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Kundenstamm</div><div class="kpi-val">' + state.clients.length + '</div><div class="kpi-sub">Aktive Geschäftspartner</div></div>';
 
@@ -713,19 +722,19 @@
       state.invoices.forEach(inv => {
         const cl = clientById(inv.clientId);
         const t = calcInvoiceTotals(inv);
-        const [stText, stCls] = statusLbl[inv.status] || ["Entwurf", "pill"];
+        const [stText, stCls] = statusLbl[statusOnDate(inv)] || ["Entwurf", "pill"];
         html += '<tr><td><strong>' + esc(inv.number) + '</strong></td>' +
           '<td>' + (inv.kind === "quote" ? "Angebot" : "Rechnung") + '</td>' +
           '<td>' + esc(cl ? cl.name : "-") + '</td>' +
           '<td>' + esc(inv.date) + '</td>' +
-          '<td><span class="' + stCls + '">' + stText + (inv.status==="partial"?" · Rest "+fmtEur.format(balance(inv)):"") + '</span></td>' +
+          '<td><span class="' + stCls + '">' + stText + (statusOnDate(inv)==="partial"?" · Rest "+fmtEur.format(balance(inv)):"")+(deferred(inv)?" · Spätere Journalposten zurückgestellt":"") + '</span></td>' +
           '<td class="num">' + fmtEur.format(t.net) + '</td>' +
           '<td class="num"><strong>' + fmtEur.format(t.gross) + '</strong></td>' +
           '<td style="display:flex;gap:6px;flex-wrap:wrap;">' +
             '<button class="btn sm" data-preview="' + inv.id + '">Druckvorschau</button>' +
             (inv.status==="draft"?'<button class="btn sm" data-edit-inv="'+esc(inv.id)+'">Bearbeiten</button>':'')+
             (inv.kind==="quote"&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" data-convert="'+esc(inv.id)+'">Rechnung erstellen</button>':'')+
-            (inv.kind==="invoice"&&balance(inv)>0?'<button class="btn sm primary" data-book-euer="'+esc(inv.id)+'">Zahlung</button>':'')+
+            (inv.kind==="invoice"&&!deferred(inv)&&balance(inv)>0?'<button class="btn sm primary" data-book-euer="'+esc(inv.id)+'">Zahlung</button>':'')+
             reversible(inv).map(pay=>'<button class="btn sm" data-reverse="'+esc(pay.id)+'">Zahlung vom '+esc(pay.date)+' · '+fmtEur.format(pay.amount)+' korrigieren</button>').join("")+
             (!inv.payments?.length&&!inv.bookedToEuer&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" data-void="'+esc(inv.id)+'">Stornieren</button>':'')+
           '</td></tr>';
@@ -740,6 +749,7 @@
         const id=b.dataset.reverse,i=state.invoices.find(x=>reversible(x).some(p=>p.id===id));
         if(!i)return toast("Zahlung bereits korrigiert.");
         const date=prompt("Datum der Gegenbuchung (JJJJ-MM-TT)",today());if(date===null)return;
+        if(!posted({date})||date<reversible(i).find(p=>p.id===id).date)return toast("Datum der Gegenbuchung muss zwischen Zahlungseingang und heute liegen.");
         const reason=prompt("Grund der Fehlbuchung");if(reason===null)return;
         if(!confirm("Diese einzelne Zahlung vollständig gegenbuchen? Original und Korrektur bleiben im Journal."))return;
         if(!reversePayment(i,id,date,reason))return toast("Grund und Datum ab Zahlungseingang prüfen.");
@@ -751,6 +761,7 @@
         if(issue){if(i.status==="draft")openInvoiceDialog(i);toast(issue);if(!dateOk(i.serviceDate))$("#serviceDate").focus();return}
         if(i.status==="draft"&&!confirm("Rechnung mit dieser Zahlung abschließen und vor Änderungen schützen?"))return;
         const date=prompt("Zahlungseingang (JJJJ-MM-TT)",today());if(!date)return;
+        if(!posted({date}))return toast("Bitte einen gültigen Zahlungstag bis einschließlich heute eingeben.");
         const text=prompt("Betrag in Euro · anteilig nach Steuersätzen",balance(i).toFixed(2));if(!text)return;
         if(!payment(i,date,Number(text.replace(",","."))))return toast("Betrag oder Datum prüfen");
         markDirty();renderAll();toast("Zahlung in der EÜR erfasst")
@@ -793,8 +804,12 @@
 
     /* ===== Render EÜR ===== */
     function renderEuer() {
-      const inc = state.ledger.filter(l => l.type === "income");
-      const exp = state.ledger.filter(l => l.type === "expense");
+      const entries=state.ledger.filter(posted);
+      const note=$("#dateWarning");
+      note.hidden=entries.length===state.ledger.length;
+      note.textContent=(state.ledger.length-entries.length)+" Journalposten mit späterem oder ungültigem Datum bleiben in der Sicherung. Summen und Steuerberater-CSV enthalten nur Buchungen bis heute. Zugehörige Rechnungen erst nach Prüfung der offenen Posten weiterbearbeiten.";
+      const inc = entries.filter(l => l.type === "income");
+      const exp = entries.filter(l => l.type === "expense");
       const sumInc = round2(inc.reduce((a, l) => a + Number(l.net || 0), 0));
       const sumExp = round2(exp.reduce((a, l) => a + Number(l.net || 0), 0));
       const profit = round2(sumInc - sumExp);
@@ -810,7 +825,7 @@
 
       // Monthly SVG Bar Chart
       const months = {};
-      state.ledger.forEach(l => {
+      entries.forEach(l => {
         const ym = (l.date || "2026-01").slice(0, 7);
         if (!months[ym]) months[ym] = { inc: 0, exp: 0 };
         if (l.type === "income") months[ym].inc += Number(l.net || 0);
@@ -843,7 +858,7 @@
         const sign = l.type === "income" ? "+" : "−";
         const cls = l.type === "income" ? "color:var(--teal);font-weight:700;" : "color:var(--error);font-weight:700;";
         const recHtml = l.receipt&&/^data:(image\/(png|jpeg)|application\/pdf);base64,/.test(l.receipt.dataUrl) ? '<a href="' + esc(l.receipt.dataUrl) + '" download="' + esc(l.receipt.name) + '" class="btn sm">📎 ' + esc(l.receipt.name.slice(0, 14)) + '</a>' : '<span style="color:var(--sub);font-size:12px;">—</span>';
-        html += '<tr><td>' + esc(l.date) + '</td><td><strong>' + esc(l.desc) + '</strong></td><td>' + esc(l.category) + '</td><td>' + (l.ku?"§ 19":esc(l.vatRate)+" %") + '</td>'  +
+        html += '<tr><td>' + esc(l.date) + (posted(l)?"":" · Zurückgestellt") + '</td><td><strong>'  + esc(l.desc) + '</strong></td><td>' + esc(l.category) + '</td><td>' + (l.ku?"§ 19":esc(l.vatRate)+" %") + '</td>'  +
           '<td class="num" style="' + cls + '">' + sign + ' ' + fmtEur.format(l.net) + '</td>' +
           '<td class="num">' + fmtEur.format(gross) + '</td><td>' + recHtml + '</td>' +
           '<td>'+(l.invoiceId?'Zahlung · '+esc(l.paymentId):'<button class="btn sm danger" data-del-lg="'+esc(l.id)+'">Löschen</button>')+'</td></tr>';
@@ -939,6 +954,12 @@
 
     /* ===== Events ===== */
     function renderAll() { renderInvoices(); renderEuer(); renderClients(); }
+    let displayDate=today();
+    function refreshDate(){
+      if(displayDate!==today()&&state){displayDate=today();renderAll()}
+    }
+    window.addEventListener("focus",refreshDate);
+    setInterval(refreshDate,60000);
 
     $$("nav.view-tabs button").forEach(btn => {
       btn.onclick = () => {
@@ -991,6 +1012,7 @@
     };
     $("#bookingForm").onsubmit = async (e) => {
       e.preventDefault();
+      if(!posted({date:$("#bDate").value}))return toast("Nur tatsächliche Buchungen bis einschließlich heute erfassen.");
       let receipt = null;
       const f = $("#bReceipt").files[0];
       if (f) {
@@ -1037,7 +1059,7 @@
     $("#btnExpTaxCsv").onclick = () => {
       const csv=v=>'"'+String(v??"").replaceAll('"','""')+'"';
       const header = "Umsatz (Brutto);Soll/Haben;WKZ;Belegdatum;Buchungstext;Kategorie;USt-Satz;Netto;Journal-ID;Zahlungs-ID;Gegenbuchung zu";
-      const lines = state.ledger.map(l => {
+      const lines = state.ledger.filter(posted).map(l => {
         const gross = l.gross??round2(Number(l.net) * (1 + (Number(l.vatRate) || 0) / 100));
         return [gross.toFixed(2).replace(".", ","), l.type === "income" ? "H" : "S", "EUR", l.date, csv(l.desc), csv(l.category), l.ku?"§ 19":l.vatRate + "%", Number(l.net).toFixed(2).replace(".", ","),csv(l.id),csv(l.paymentId),csv(l.reversalOf)].join(";");
       });
@@ -1058,6 +1080,7 @@
           if(!ids(i.payments))throw Error("Doppelte Zahlung");
           const corrected=new Set();
           for(const pay of i.payments){
+            if(!dateOk(pay.date))throw Error("Ungültiges Zahlungsdatum");
             if(pay.reversalOf){
               const original=i.payments.find(p=>p.id===pay.reversalOf&&p.amount>0);
               if(!original||!pay.reason?.trim()||pay.amount!==-original.amount||corrected.has(original.id)||pay.date<original.date)
@@ -1073,7 +1096,7 @@
         }
       }
       for(const row of p.ledger){
-        if(![0,7,19].includes(+row.vatRate)||!Number.isFinite(+row.net)||typeof row.date!=="string"||row.gross!=null&&!Number.isFinite(row.gross)||row.vat!=null&&!Number.isFinite(row.vat))throw Error("Buchung prüfen");
+        if(![0,7,19].includes(+row.vatRate)||!Number.isFinite(+row.net)||!dateOk(row.date)||row.gross!=null&&!Number.isFinite(row.gross)||row.vat!=null&&!Number.isFinite(row.vat))throw Error("Buchung prüfen");
         if(row.invoiceId&&!p.invoices.some(i=>i.id===row.invoiceId&&i.payments?.some(x=>x.id===row.paymentId)))throw Error("Zahlung ohne Rechnung")
       }
     }
@@ -1094,7 +1117,9 @@
           }
         }
         validateBackup(next);
-        if(!confirm(merge?"Sicherung mit aktuellem Bestand zusammenführen?":"Aktuellen Bestand durch Sicherung ersetzen?"))return;
+        const held=next.ledger.filter(r=>!posted(r)).length;
+        const hint=held?held+" spätere Posten werden sichtbar aufbewahrt und erst zum jeweiligen Datum berücksichtigt. ":"";
+        if(!confirm(hint+(merge?"Sicherung mit aktuellem Bestand zusammenführen?":"Aktuellen Bestand durch Sicherung ersetzen?")))return;
         const previous=state;
         try{state=next;renderAll()}catch(error){state=previous;renderAll();throw error}
         markDirty();$("#exportDialog").close()

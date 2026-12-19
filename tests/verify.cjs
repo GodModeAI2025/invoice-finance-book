@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),pw=require('playwright'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{pathToFileURL}=require('node:url')
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'offline-test-')),src=fs.readFileSync(path.resolve(__dirname,'../index.html'),'utf8'),file=path.join(dir,'index.html'),url=pathToFileURL(file).href
 const errors=[],requests=[]
-const hooks='get state(){return state},reversePayment,payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty,validateBackup'
+const hooks='today,statusOnDate,get state(){return state},reversePayment,payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty,validateBackup'
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
@@ -127,6 +127,19 @@ async function main(engine){
    renderAll();return [state.ledger.filter(r=>r.invoiceId===i.id),i.payments[0].id]
  })
  p.removeAllListeners('dialog')
+ const beforeCorrection=await p.evaluate(()=>JSON.stringify(testApi.state))
+ p.on('dialog',d=>d.dismiss())
+ await click('[data-reverse="'+ref+'"]')
+ assert.equal(await p.evaluate(()=>JSON.stringify(testApi.state)),beforeCorrection)
+ p.removeAllListeners('dialog')
+ await p.clock.setFixedTime(new Date('2026-12-31T23:30:00+01:00'))
+ assert.deepEqual(await p.evaluate(ref=>{
+   const {state,payment,reversePayment,today}=testApi,i=state.invoices[0]
+   const failures=['2099-01-01','2027-01-01','2026-02-29','2026-01-01'].map(d=>reversePayment(i,ref,d,'Test'))
+   const original=structuredClone(i),sample={...original,due:'2027-01-01',status:'draft',payments:[],bookedToEuer:false}
+   return [today(),...failures,payment(sample,'2027-01-01',1),payment(sample,'2026-02-30',1)]
+ },ref),['2026-12-31',false,false,false,false,false,false])
+ assert.equal(await p.evaluate(()=>JSON.stringify(testApi.state)),beforeCorrection)
  p.on('dialog',d=>d.accept(d.type()==='prompt'?(d.message().startsWith('Datum')?'2026-02-01':'Testkorrektur'):undefined))
  await click('[data-reverse="'+ref+'"]')
  await p.waitForTimeout(500);await p.reload();await p.waitForFunction(()=>testApi.state.invoices[0]?.status==='partial')
@@ -140,6 +153,30 @@ async function main(engine){
  const dl2=p.waitForEvent('download');await click('#btnExpTaxCsv')
  const journal=fs.readFileSync(await (await dl2).path(),'utf8')
  assert.equal(journal.split('\n').filter(l=>l.includes('Testkorrektur')&&l.includes(ref)).length,3)
+ const deferred=await p.evaluate(()=>{
+   const project=structuredClone(testApi.state),i=project.invoices[0],entry=i.payments.at(-1)
+   entry.date='2027-01-01'
+   for(const r of project.ledger.filter(x=>x.paymentId===entry.id))r.date=entry.date
+   testApi.validateBackup(project)
+   return project
+ })
+ const restore=async data=>{
+   if(!await p.isVisible('#fileJsonReplace')&&!await p.isVisible('#btnExpJson'))await click('#btnExport')
+   await p.setInputFiles('#fileJsonReplace',{name:'Probe.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))})
+   await p.waitForTimeout(500)
+ }
+ await restore(deferred);await p.reload();await p.waitForSelector('#dateWarning')
+ const status=()=>p.evaluate(()=>{const a=testApi,i=a.state.invoices[0];return [a.balance(i),a.statusOnDate(i),i.payments.length]})
+ assert.deepEqual(await status(),[0,'paid',3])
+ await click('#btnExport')
+ const future=p.waitForEvent('download');await click('#btnExpTaxCsv')
+ assert.doesNotMatch(fs.readFileSync(await (await future).path(),'utf8'),/Testkorrektur/)
+ const invalid=structuredClone(deferred);invalid.invoices[0].payments.at(-1).date='2026-02-29'
+ await restore(invalid);assert.deepEqual(await status(),[0,'paid',3])
+ await p.clock.setFixedTime(new Date('2027-01-01T00:01:00+01:00'));await p.reload()
+ await p.waitForFunction(()=>testApi.state.invoices[0].payments?.length===3)
+ assert.deepEqual(await status(),[100,'partial',3])
+ assert.ok(await p.evaluate(ref=>testApi.reversePayment(testApi.state.invoices[0],testApi.state.invoices[0].payments[1].id,testApi.today(),'heute'),ref))
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  console.log(engine,'OK')
  }finally{await browser.close()}
