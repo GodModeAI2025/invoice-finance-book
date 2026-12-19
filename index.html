@@ -228,6 +228,15 @@
     summary{cursor:pointer;min-height:44px;padding-block:10px}
     @media(pointer:coarse),(max-width:620px){button:not([data-fid]){min-height:44px}}
 
+      @media screen and (max-width:680px){
+      .table-scroll table.data-table{display:block;min-width:0!important;width:100%}
+      .table-scroll table.data-table thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+      .table-scroll table.data-table tbody,.table-scroll table.data-table tbody tr{display:block;width:100%}
+      .table-scroll table.data-table tbody tr{border-top:2px solid var(--edge);padding-block:10px}
+      .table-scroll table.data-table tbody td{display:block;width:100%;min-width:0;max-width:none;padding:6px;border:none;text-align:left!important;white-space:normal!important;overflow-wrap:anywhere}
+      .table-scroll td::before{display:block;content:attr(data-column);font-size:.875em;font-weight:600;color:var(--sub)}
+      .table-scroll td>div{flex-wrap:wrap!important;justify-content:flex-start!important}
+    }
   </style>
 </head>
 <body>
@@ -383,7 +392,7 @@
       </div>
       <div class="dlg-foot">
         <button type="button" class="btn" data-close>Abbrechen</button>
-        <button type="submit" class="btn primary">Buchen</button>
+        <button type="submit" class="btn primary">Beleg buchen</button>
       </div>
     </form>
   </dialog>
@@ -490,25 +499,80 @@
         req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
       });
     }
-    let storedAt=null;
-    async function saveData(data){
-      let db;
+    let storedAt=null,baseFinance=null,replaceFinance=false;
+    const equalFinance=(x,y)=>JSON.stringify(x,(k,v)=>k==="updatedAt"?undefined:v)===JSON.stringify(y,(k,v)=>k==="updatedAt"?undefined:v);
+    function fieldChanges(prior,local,disk,fields){
+      const combined=structuredClone(disk);
+      for(const field of fields){
+        if(equalFinance(local[field],prior[field]))continue;
+        if(!equalFinance(disk[field],prior[field])&&!equalFinance(disk[field],local[field])){
+          const label={name:"Name",city:"Ort",street:"Straße",contact:"Kontakt",email:"E-Mail",company:"Firma",items:"Positionen",serviceDate:"Leistungsdatum",due:"Zahlungsziel",date:"Belegdatum",number:"Belegnummer"}[field]||"Angabe";
+          const answer=prompt("Parallele Änderung · "+label+". Gespeichert „"+JSON.stringify(disk[field])+"“, eigene Fassung „"+JSON.stringify(local[field])+"“. 1 = gespeicherte Angabe, 2 = eigene Eingabe. Abbrechen behält die lokale Fassung ungespeichert.");
+          if(answer==="1")continue;
+          if(answer!=="2")throw Error("Feldkonflikt")
+        }
+        combined[field]=local[field]
+      }
+      combined.updatedAt=Date.now();
+      return combined
+    }
+    function combineFinance(previous,local,latest,replace){
+      if(!latest||latest.updatedAt===storedAt)return local;
+      if(replace)throw Error("Neuerer Bestand vorhanden");
+      const next=structuredClone(latest);
+      const conflict=()=>{throw Error("Parallel geändert, gelöscht oder gebucht")};
+      for(const type of ["clients","ledger","invoices"]){
+        const byId=(data,id)=>data[type].find(x=>x.id===id);
+        for(const row of local[type]){
+          const prior=byId(previous,row.id),current=byId(next,row.id);
+          if(equalFinance(prior,row)||equalFinance(current,row))continue;
+          if(!prior&&!current){next[type].push(row);continue}
+          if(!prior||!current)conflict();
+          if(equalFinance(prior,current)){Object.assign(current,row);continue}
+          if(type==="clients"){
+            Object.assign(current,fieldChanges(prior,row,current,["name","contact","email","street","city"]))
+          }else if(type==="invoices"&&[prior,row,current].every(r=>r.status==="draft"&&r.clientId===prior.clientId&&r.kind===prior.kind&&!r.source&&!r.payments?.length&&!r.bookedToEuer)){
+            Object.assign(current,fieldChanges(prior,row,current,["date","due","serviceDate","number","items"]));
+            if(current.due<current.date)conflict()
+          }else conflict()
+        }
+        for(const prior of previous[type]){
+          if(byId(local,prior.id))continue;
+          const current=byId(next,prior.id);
+          if(!current)continue;
+          if(!equalFinance(prior,current))conflict();
+          next[type].splice(next[type].indexOf(current),1)
+        }
+      }
+      if(!equalFinance(previous.profile,local.profile)){
+        if(!equalFinance(previous.profile,latest.profile))conflict();
+        next.profile=local.profile
+      }
+      if(next.invoices.some(x=>!next.clients.some(c=>c.id===x.clientId)))conflict();
+      validateBackup(next);next.updatedAt=Math.max(latest.updatedAt||0,local.updatedAt||0)+1;
+      return next
+    }
+    async function saveData(data,replace=false){
+      let db,output,problem;
+      const combine=latest=>combineFinance(baseFinance,data,latest,replace);
       try{db=await openDb()}catch{}
       if(!db){
-        const previous=JSON.parse(localStorage.getItem(LS_KEY)||"null");
-        if((previous?.updatedAt??null)!==storedAt)throw Error("Anderer Datenstand");
-        localStorage.setItem(LS_KEY,JSON.stringify(data))
+        output=combine(JSON.parse(localStorage.getItem(LS_KEY)||"null"));
+        localStorage.setItem(LS_KEY,JSON.stringify(output))
       }else try{
         await new Promise((res,rej)=>{
           const tx=db.transaction(STORE,"readwrite"),store=tx.objectStore(STORE),read=store.get("current");
           read.onsuccess=()=>{
-            if(read.result&&(read.result.data.updatedAt??null)!==storedAt)return tx.abort();
-            store.put({key:"current",data})
+            try{
+              output=combine(read.result?.data);
+              store.put({key:"current",data:output})
+            }catch(err){problem=err;tx.abort()}
           };
-          tx.oncomplete=res;tx.onerror=tx.onabort=()=>rej(tx.error||Error("Speicherkonflikt"))
+          tx.oncomplete=res;tx.onerror=tx.onabort=()=>rej(problem||tx.error||Error("Speicherkonflikt"))
         })
       }finally{db.close()}
-      storedAt=data.updatedAt
+      storedAt=output.updatedAt;baseFinance=structuredClone(output);
+      return output
     }
     async function loadData(){
       let db;
@@ -569,7 +633,7 @@
       };
     }
 
-    let state = createSampleFinance();
+    let state = createSampleFinance();baseFinance=structuredClone(state);
     let activeView = "invoices";
     let editingLines = [];
     let saveTimer = null;
@@ -583,15 +647,16 @@
       if(dirty||writing||document.querySelector("dialog[open]")){
         toast("Anderer Tab geändert. Vor dem Neuladen JSON sichern.");return
       }
-      storedAt=current.updatedAt;state=current;renderAll()
+      storedAt=current.updatedAt;state=current;baseFinance=structuredClone(current);renderAll()
     };
     window.addEventListener("beforeunload",e=>{if(dirty||writing){e.preventDefault();e.returnValue=""}});
     async function flush(){
       if(writing||!dirty)return;
       writing=true;const snapshot=structuredClone(state),pill=$("#saveStatus");
       try{
-        await saveData(snapshot);
+        const saved=await saveData(snapshot,replaceFinance);replaceFinance=false;
         dirty=state.updatedAt!==snapshot.updatedAt;
+        if(!dirty&&saved!==snapshot){state=saved;renderAll()}
         if(!dirty){pill.className="pill ok";pill.textContent="Lokal gespeichert"}
         bc?.postMessage({sender:NODE_ID,type:"refresh"})
       }catch{
@@ -599,7 +664,7 @@
         toast("Speicherfehler oder neuerer Datenstand. Bitte JSON sichern.")
       }finally{
         writing=false;
-        if(state.updatedAt!==snapshot.updatedAt)flush()
+        if(dirty&&state.updatedAt!==snapshot.updatedAt)flush()
       }
     }
     function markDirty(){
@@ -649,7 +714,7 @@
     function convert(q){
       if(q.kind!=="quote"||q.convertedTo||q.status==="void")return;
       const i={...structuredClone(q),sender:undefined,recipient:undefined,id:uid(),kind:"invoice",number:nextNumber("invoice"),date:today(),due:today(),status:"draft",source:q.number,updatedAt:Date.now()};
-      q.convertedTo=i.number;q.status="converted";q.updatedAt=Date.now();state.invoices.unshift(i);return i
+      return i
     }
     const dateOk=d=>typeof d==="string"&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
     function completionIssue(i){
@@ -731,19 +796,25 @@
           '<td class="num">' + fmtEur.format(t.net) + '</td>' +
           '<td class="num"><strong>' + fmtEur.format(t.gross) + '</strong></td>' +
           '<td style="display:flex;gap:6px;flex-wrap:wrap;">' +
-            '<button class="btn sm" data-preview="' + inv.id + '">Druckvorschau</button>' +
-            (inv.status==="draft"?'<button class="btn sm" data-edit-inv="'+esc(inv.id)+'">Bearbeiten</button>':'')+
-            (inv.kind==="quote"&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" data-convert="'+esc(inv.id)+'">Rechnung erstellen</button>':'')+
-            (inv.kind==="invoice"&&!deferred(inv)&&balance(inv)>0?'<button class="btn sm primary" data-book-euer="'+esc(inv.id)+'">Zahlung</button>':'')+
-            reversible(inv).map(pay=>'<button class="btn sm" data-reverse="'+esc(pay.id)+'">Zahlung vom '+esc(pay.date)+' · '+fmtEur.format(pay.amount)+' korrigieren</button>').join("")+
-            (!inv.payments?.length&&!inv.bookedToEuer&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" data-void="'+esc(inv.id)+'">Stornieren</button>':'')+
+            '<button class="btn sm" aria-label="Druckvorschau · '+esc(inv.number)+'" data-preview="' + inv.id + '">Druckvorschau</button>' +
+            (inv.status==="draft"?'<button class="btn sm" aria-label="Entwurf bearbeiten · '+esc(inv.number)+'" data-edit-inv="'+esc(inv.id)+'">Bearbeiten</button>':'')+
+            (inv.kind==="quote"&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" aria-label="Rechnung erstellen · '+esc(inv.number)+'" data-convert="'+esc(inv.id)+'">Rechnung erstellen</button>':'')+
+            (inv.kind==="invoice"&&!deferred(inv)&&balance(inv)>0?'<button class="btn sm primary" aria-label="Zahlung erfassen · '+esc(inv.number)+'" data-book-euer="'+esc(inv.id)+'">Zahlung erfassen</button>':'')+
+            reversible(inv).map(pay=>'<button class="btn sm" aria-label="Zahlung korrigieren · '+esc(inv.number)+' · '+esc(pay.date)+' · '+fmtEur.format(pay.amount)+'" data-reverse="'+esc(pay.id)+'">Zahlung vom '+esc(pay.date)+' · '+fmtEur.format(pay.amount)+' korrigieren</button>').join("")+
+            (!inv.payments?.length&&!inv.bookedToEuer&&!inv.convertedTo&&inv.status!=="void"?'<button class="btn sm" aria-label="Stornieren · '+esc(inv.number)+'" data-void="'+esc(inv.id)+'">Stornieren</button>':'')+
           '</td></tr>';
       });
       html += "</tbody>";
       $("#invoicesTable").innerHTML = html;
+      const table=$("#invoicesTable");
+      for(const row of table.tBodies[0]?.rows||[])for(const cell of row.cells)
+        if(cell.colSpan===1)cell.dataset.column=table.tHead?.rows[0].cells[cell.cellIndex]?.textContent||"";
       $$("[data-preview]").forEach(b => b.onclick = () => openPrintPreview(state.invoices.find(i => i.id === b.dataset.preview)));
       $$("[data-edit-inv]").forEach(b => b.onclick = () => openInvoiceDialog(state.invoices.find(i => i.id === b.dataset.editInv)));
-      $$("[data-convert]").forEach(b=>b.onclick=()=>{const inv=convert(state.invoices.find(i=>i.id===b.dataset.convert));markDirty();renderAll();if(inv)openInvoiceDialog(inv)});
+      $$("[data-convert]").forEach(b=>b.onclick=()=>{const source=state.invoices.find(i=>i.id===b.dataset.convert);
+        if(!source||$("#invoiceDialog").open)return;
+        const inv=convert(source);
+        if(inv)openInvoiceDialog(inv,"invoice",source)});
       $$("[data-void]").forEach(b=>b.onclick=()=>{const i=state.invoices.find(i=>i.id===b.dataset.void);if(confirm("Unbezahlten Beleg intern stornieren? Eine gesonderte Rechnungskorrektur kann erforderlich sein.")){i.status="void";i.cancelledAt=today();i.updatedAt=Date.now();markDirty();renderAll()}});
       $$("[data-reverse]").forEach(b=>b.onclick=()=>{
         const id=b.dataset.reverse,i=state.invoices.find(x=>reversible(x).some(p=>p.id===id));
@@ -861,10 +932,13 @@
         html += '<tr><td>' + esc(l.date) + (posted(l)?"":" · Zurückgestellt") + '</td><td><strong>'  + esc(l.desc) + '</strong></td><td>' + esc(l.category) + '</td><td>' + (l.ku?"§ 19":esc(l.vatRate)+" %") + '</td>'  +
           '<td class="num" style="' + cls + '">' + sign + ' ' + fmtEur.format(l.net) + '</td>' +
           '<td class="num">' + fmtEur.format(gross) + '</td><td>' + recHtml + '</td>' +
-          '<td>'+(l.invoiceId?'Zahlung · '+esc(l.paymentId):'<button class="btn sm danger" data-del-lg="'+esc(l.id)+'">Löschen</button>')+'</td></tr>';
+          '<td>'+(l.invoiceId?'Zahlung · '+esc(l.paymentId):'<button class="btn sm danger" aria-label="Buchung löschen · '+esc(l.date)+' · '+esc(l.id)+'" data-del-lg="'+esc(l.id)+'">Löschen</button>')+'</td></tr>';
       });
       html += "</tbody>";
       $("#euerTable").innerHTML = html;
+      const table=$("#euerTable");
+      for(const row of table.tBodies[0]?.rows||[])for(const cell of row.cells)
+        if(cell.colSpan===1)cell.dataset.column=table.tHead?.rows[0].cells[cell.cellIndex]?.textContent||"";
       $$("[data-del-lg]").forEach(b => b.onclick = () => { if(state.ledger.find(x=>x.id===b.dataset.delLg)?.invoiceId)return toast("Zahlung ist mit Rechnung verknüpft");if(!confirm("Buchung löschen?"))return;state.ledger = state.ledger.filter(x => x.id !== b.dataset.delLg); markDirty(); renderAll(); });
     }
 
@@ -873,10 +947,13 @@
       let html = '<thead><tr><th>Firma / Name</th><th>Ansprechpartner</th><th>Anschrift</th><th>E-Mail</th><th>USt-IdNr.</th><th></th></tr></thead><tbody>';
       state.clients.forEach(c => {
         html += '<tr><td><strong>' + esc(c.name) + '</strong></td><td>' + esc(c.contact) + '</td><td>' + esc(c.street + ", " + c.city) + '</td><td>' + esc(c.email) + '</td><td>' + esc(c.vatId) + '</td>' +
-          '<td><button class="btn sm" data-edit-cl="' + c.id + '">Bearbeiten</button></td></tr>';
+          '<td><button class="btn sm" aria-label="Kunde bearbeiten · '+esc(c.name)+'" data-edit-cl="' + c.id + '">Bearbeiten</button></td></tr>';
       });
       html += "</tbody>";
       $("#clientsTable").innerHTML = html;
+      const table=$("#clientsTable");
+      for(const row of table.tBodies[0]?.rows||[])for(const cell of row.cells)
+        if(cell.colSpan===1)cell.dataset.column=table.tHead?.rows[0].cells[cell.cellIndex]?.textContent||"";
       $$("[data-edit-cl]").forEach(b => b.onclick = () => openClientDialog(clientById(b.dataset.editCl)));
     }
 
@@ -915,10 +992,13 @@
       $("#invLiveSum").textContent = "Netto: " + fmtEur.format(t.net) + " · USt.: " + fmtEur.format(t.vatTotal) + " · Brutto: " + fmtEur.format(t.gross);
     }
 
-    function openInvoiceDialog(inv = null, defaultKind = "invoice") {
+    let pendingQuote=null;
+    function openInvoiceDialog(inv = null, defaultKind = "invoice",source=null) {
+      pendingQuote=structuredClone(source);
+      $("#iKind").disabled=!!source||!!inv?.source;
       $("#iClient").innerHTML = state.clients.map(c => '<option value="' + c.id + '">' + esc(c.name) + "</option>").join("");
       const kind = inv ? inv.kind : defaultKind;
-      $("#invDlgTitle").textContent = inv ? "Beleg bearbeiten" : (kind === "quote" ? "Neues Angebot" : "Neue Rechnung");
+      $("#invDlgTitle").textContent = source?"Rechnung aus "+source.number+" · erst beim Speichern übernehmen":inv ? "Beleg bearbeiten" : (kind === "quote" ? "Neues Angebot" : "Neue Rechnung");
       $("#iId").value = inv ? inv.id : "";
       $("#iKind").value = kind;
       $("#iNumber").value = inv ? inv.number : nextNumber(kind);
@@ -929,7 +1009,7 @@
       $("#serviceDate").value=inv?.serviceDate||"";
       $("#iDue").value = inv ? inv.due : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
       editingLines = inv ? inv.items.map(x => ({ ...x })) : [{ desc: "Beratungsleistung", qty: 1, unit: "Tag", price: 1500, vat: 19 }];
-      $("#btnDelInvoice").classList.toggle("hidden", !inv);
+      $("#btnDelInvoice").classList.toggle("hidden", !inv||!!source);
       renderLineItems();
       $("#invoiceDialog").showModal();
     }
@@ -983,9 +1063,16 @@
       if(prev&&prev.status!=="draft")return toast("Beleg hat sich geändert. Bitte neu öffnen.");
       if(!clientById(item.clientId)||item.due<item.date)return toast("Kunde und Zahlungsfrist prüfen");
       item.serviceDate=$("#serviceDate").value;
-      item.ku=!!state.profile.kleinunternehmer;item.source=prev?.source;
+      item.ku=!!state.profile.kleinunternehmer;item.source=pendingQuote?.number||prev?.source;
       if(item.source&&item.kind!=="invoice")return toast("Aus einem Angebot entsteht eine Rechnung");
       if(item.status!=="draft"&&completionIssue(item))return toast(completionIssue(item));
+      if(!$("#invoiceDialog").open)return;
+      if(pendingQuote){
+        const quote=state.invoices.find(x=>x.id===pendingQuote.id);
+        if(!quote||quote.convertedTo||JSON.stringify(quote)!==JSON.stringify(pendingQuote))return toast("Angebot geändert. Bitte nochmals öffnen.");
+        quote.convertedTo=item.number;quote.status="converted";quote.updatedAt=Date.now();
+        pendingQuote=null
+      }
       if(prev?.source){
         const quote=state.invoices.find(x=>x.number===prev.source);
         if(quote){quote.convertedTo=item.number;quote.updatedAt=Date.now()}
@@ -1038,7 +1125,7 @@
       if (idx >= 0) state.clients[idx] = item; else state.clients.push(item);
       markDirty(); renderAll(); $("#clientDialog").close();
     };
-    $("#btnDelClient").onclick = () => { if(state.invoices.some(x=>x.clientId===$("#clId").value))return toast("Kunde ist mit Belegen verknüpft");state.clients = state.clients.filter(c => c.id !== $("#clId").value); markDirty(); renderAll(); $("#clientDialog").close(); };
+    $("#btnDelClient").onclick = () => { if(!confirm("Geöffneten Kunden löschen?"))return; if(state.invoices.some(x=>x.clientId===$("#clId").value))return toast("Kunde ist mit Belegen verknüpft");state.clients = state.clients.filter(c => c.id !== $("#clId").value); markDirty(); renderAll(); $("#clientDialog").close(); };
 
     $("#btnProfile").onclick = () => {
       const p = state.profile;
@@ -1122,17 +1209,17 @@
         if(!confirm(hint+(merge?"Sicherung mit aktuellem Bestand zusammenführen?":"Aktuellen Bestand durch Sicherung ersetzen?")))return;
         const previous=state;
         try{state=next;renderAll()}catch(error){state=previous;renderAll();throw error}
-        markDirty();$("#exportDialog").close()
+        replaceFinance=!merge;markDirty();$("#exportDialog").close()
       }catch(err){toast("Import abgebrochen. "+err.message)}
       finally{e.target.value=""}
     }
     $("#fileJsonReplace").onchange=e=>importBackup(e,false);
     $("#fileJsonMerge").onchange=e=>importBackup(e,true);
-    $("#btnResetSample").onclick=()=>{if(confirm("Daten durch Beispiele ersetzen?")){state=createSampleFinance();markDirty();renderAll();$("#exportDialog").close()}};
+    $("#btnResetSample").onclick=()=>{if(confirm("Daten durch Beispiele ersetzen?")){state=createSampleFinance();replaceFinance=true;markDirty();renderAll();$("#exportDialog").close()}};
 
     (async () => {
       const saved = await loadData();
-      if(saved&&Array.isArray(saved.ledger)){state=saved;storedAt=saved.updatedAt??null}
+      if(saved&&Array.isArray(saved.ledger)){state=saved;storedAt=saved.updatedAt??null;baseFinance=structuredClone(saved)}
       renderAll();
     })();
 

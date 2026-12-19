@@ -89,11 +89,52 @@ async function main(engine){
      document.documentElement.scrollWidth<=innerWidth+1))
   }
  }
+ await narrow.click('[data-view=invoices]')
+ const prior=await narrow.evaluate(()=>testApi.state.invoices)
+ let number
+ for(const method of ['Escape','Abbrechen','Speichern']){
+   await narrow.click('[data-convert]')
+   const value=await narrow.inputValue('#iNumber');number??=value;assert.equal(value,number)
+   assert.ok(await narrow.isHidden('#btnDelInvoice'))
+   if(method==='Speichern'){
+     await narrow.click('#invoiceForm [type=submit]')
+     await narrow.waitForTimeout(330);await narrow.reload()
+     await narrow.waitForFunction(()=>testApi.state.invoices.some(x=>x.convertedTo))
+     const next=await narrow.evaluate(()=>testApi.state.invoices)
+     assert.equal(next.length,prior.length+1)
+     assert.equal(next.find(x=>x.convertedTo).convertedTo,number)
+     break
+   }
+   if(method==='Escape')await narrow.keyboard.press('Escape')
+   else await narrow.locator('#invoiceForm button').filter({hasText:'Abbrechen'}).click()
+   await narrow.waitForTimeout(200);await narrow.reload();await narrow.waitForSelector('[data-convert]')
+   const fields=rows=>JSON.parse(JSON.stringify(rows,(k,v)=>k==='updatedAt'?undefined:v))
+   assert.deepEqual(fields(await narrow.evaluate(()=>testApi.state.invoices)),fields(prior))
+ }
  await narrow.context().close()
+ const left=await page(),right=await page('',left.context())
+ for(const [t,name] of [[left,'Team A'],[right,'Team B']]){
+   await t.click('[data-view=clients]');await t.click('#btnNewClient')
+   await t.fill('#clName',name);await t.fill('#clStreet','Testweg');await t.fill('#clCity','Ort')
+ }
+ await Promise.all([left,right].map(t=>t.click('#clientForm [type=submit]')))
+ const saved=t=>t.waitForFunction(()=>document.querySelector('#saveStatus').innerText.includes('Lokal gespeichert'))
+ for(const t of [left,right])await saved(t)
+ for(const t of [left,right]){
+   await t.reload()
+   await t.waitForFunction(()=>testApi.state.clients.filter(x=>x.name.startsWith('Team ')).length===2)
+   await t.click('[data-view=clients]');await t.locator('[data-edit-cl]').first().click()
+ }
+ await left.fill('#clName','Aktualisiert');await left.click('#clientForm [type=submit]');await saved(left)
+ await right.fill('#clCity','Zweiter Ort');await right.click('#clientForm [type=submit]');await saved(right)
+ for(const t of [left,right]){
+   await t.reload();await t.waitForFunction(()=>testApi.state.clients.some(x=>x.name==='Aktualisiert'&&x.city==='Zweiter Ort'))
+ }
+ await left.context().close()
  const result=await p.evaluate(()=>{
  const {state,payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty}=testApi
  const quote=state.invoices.find(x=>x.kind==='quote');quote.items=[19,7,0].map(vat=>({qty:1,price:100,vat,desc:"Test"}))
- const i=convert(quote),t=calcInvoiceTotals(i)
+ const i=convert(quote),t=calcInvoiceTotals(i);state.invoices.unshift(i)
  if(payment(i,'2026-01-03',100)||i.status!=='draft'||state.ledger.some(r=>r.invoiceId===i.id))throw Error('Fehlendes Leistungsdatum')
  i.serviceDate='2026-01-02'
  const paid=payment(i,'2026-01-03',100),open=balance(i),again=payment(i,'2026-01-04',227)
@@ -127,6 +168,9 @@ async function main(engine){
    renderAll();return [state.ledger.filter(r=>r.invoiceId===i.id),i.payments[0].id]
  })
  p.removeAllListeners('dialog')
+ for(const btn of await p.locator('[data-preview],[data-reverse],[data-book-euer],[data-edit-inv],[data-void],[data-convert]').all()){
+   assert.ok(await btn.evaluate(b=>b.getAttribute('aria-label').includes(b.closest('tr').cells[0].innerText)))
+ }
  const beforeCorrection=await p.evaluate(()=>JSON.stringify(testApi.state))
  p.on('dialog',d=>d.dismiss())
  await click('[data-reverse="'+ref+'"]')
