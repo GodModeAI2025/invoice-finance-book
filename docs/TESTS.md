@@ -25,3 +25,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Die WebMCP-Registrierung beschreibt Eingabe und Ausgabe. Testdoubles prüfen beide API-Profile, Vorrang bei gleichzeitiger Verfügbarkeit und Betrieb ohne Schnittstelle. Tabellen lassen sich lokal horizontal bewegen und bekommen ausreichend breite Zellen.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Abschluss prüfen und Zahlung mit Referenz gegenbuchen
+
+Für eine reguläre Rechnung das Leistungsdatum vor Abschluss oder Zahlung eintragen. Nach Auswahl von Datum und Betrag wird der Zahlungseingang im Journal erfasst. Eine irrtümliche Zahlung über die zugehörige Aktion mit Datum und Grund gegenbuchen. Zur Korrektur des Betrags anschließend die richtige Zahlung buchen. Der Ursprungsbeleg bleibt erhalten. Die Bedienung mit Tastatur und kleinen Bildschirmen wird durch angepasste Beschriftungen und Rückmeldungen unterstützt.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
