@@ -44,6 +44,43 @@ async function main(engine){
   assert.ok(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
  }
  await visual.context().close()
+ for(const width of [320,390]){
+  const context=await browser.newContext({hasTouch:true,viewport:{width,height:820}})
+  const phone=await page('',context)
+  await phone.tap('[data-view=euer]')
+  const chart=phone.locator('#euerChartHost'),toggle=phone.locator('#monthValues summary')
+  for(const colorScheme of ['light','dark']){
+   await phone.emulateMedia({colorScheme})
+   for(const end of [true,false]){
+    await chart.focus()
+    for(let i=0;i<5;i++)await phone.keyboard.press(end?'ArrowRight':'ArrowLeft')
+    const position=await chart.evaluate(el=>el.scrollLeft)
+    assert.equal(position>0,end)
+    await phone.keyboard.press(engine==='webkit'?'Alt+Tab':'Tab')
+    assert.ok(await toggle.evaluate(el=>el===document.activeElement))
+    await phone.keyboard.press('Enter')
+    assert.ok(await phone.evaluate(()=>{
+     const section=document.querySelector('#monthValues')
+     return section.open&&section.querySelectorAll('p').length>0&&document.documentElement.scrollWidth<=innerWidth&&
+       Array.from(section.querySelectorAll('summary,p')).every(e=>{
+        const r=e.getBoundingClientRect()
+        return r.left>=0&&r.right<=innerWidth&&e.scrollWidth<=e.clientWidth+1
+       })
+    }))
+    const values=await phone.locator('#monthRows p').allInnerTexts()
+    const base=await phone.locator('#euerKpis .kpi-val').allTextContents()
+    const cents=v=>Math.round(Number(v.replace(/[^\d,-]/g,'').replace(',','.'))*100)
+    for(const i of [1,2])assert.equal(values.reduce((sum,v)=>sum+cents(v.split('\n')[i]),0),cents(base[i-1]))
+    await phone.keyboard.press('Enter')
+    await toggle.tap()
+    assert.deepEqual(await phone.locator('#monthRows p').allInnerTexts(),values)
+    await toggle.tap()
+    assert.equal(await phone.locator('#monthValues').evaluate(el=>el.open),false)
+    assert.equal(await chart.evaluate(el=>el.scrollLeft),position)
+   }
+  }
+  await context.close()
+ }
  const localDay=await page()
  await localDay.clock.setFixedTime(new Date('2027-01-01T00:01:00+01:00'))
  await localDay.click('#btnNewInvoice')

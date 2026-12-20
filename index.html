@@ -239,7 +239,7 @@
     }
       #euerChartHost{overflow-x:auto;min-width:0}
     #euerChartHost svg{display:block;margin-inline:auto}
-    #euerChartHost summary{cursor:pointer;padding:12px 0}
+    #monthValues summary{cursor:pointer;padding:12px 0;min-height:44px}
     @media print{#euerChartHost svg{min-width:0!important}}
   </style>
 </head>
@@ -295,6 +295,7 @@
       <div class="card">
         <h3 style="margin:0 0 10px;">Monatsverlauf: Einnahmen vs. Ausgaben (Netto)</h3>
         <div id="euerChartHost" tabindex="0" role="region" aria-label="Monatswerte · bei Bedarf horizontal blättern"></div>
+        <details id="monthValues"><summary>Monatswerte als Liste</summary><div id="monthRows"></div></details>
       </div>
       <div class="card">
         <div class="toolbar-row">
@@ -880,6 +881,15 @@
     }
 
     /* ===== Render EÜR ===== */
+    $("#euerChartHost").addEventListener("keydown",event=>{
+      if(event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+      const host=event.currentTarget,limit=host.scrollWidth-host.clientWidth;
+      if(limit<1)return;
+      const targets={ArrowLeft:host.scrollLeft-91,ArrowRight:host.scrollLeft+91,Home:0,End:limit};
+      if(!Object.hasOwn(targets,event.key))return;
+      event.preventDefault();
+      host.scrollLeft=Math.min(limit,Math.max(0,targets[event.key]));
+    });
     function renderEuer() {
       const entries=state.ledger.filter(posted);
       const note=$("#dateWarning");
@@ -925,7 +935,8 @@
       });
       svg += '<rect x="' + padL + '" y="4" width="10" height="10" rx="2" fill="#12624e"/><text x="' + (padL + 15) + '" y="13" font-size="13" fill="var(--ink)">Einnahmen</text>';
       svg += '<rect x="' + (padL + 95) + '" y="4" width="10" height="10" rx="2" fill="#ab2450"/><text x="' + (padL + 110) + '" y="13" font-size="13" fill="var(--ink)">Ausgaben</text></svg>';
-      $("#euerChartHost").innerHTML=svg+'<details><summary>Monatswerte als Liste</summary>'+keys.map(k=>'<p><strong>'+esc(k)+'</strong><br>Einnahmen '+fmtEur.format(months[k].inc)+'<br>Ausgaben '+fmtEur.format(months[k].exp)+'</p>').join("")+'</details>';
+      $("#euerChartHost").innerHTML=svg;
+      $("#monthRows").innerHTML=keys.map(k=>'<p><strong>'+esc(k)+'</strong><br>Einnahmen '+fmtEur.format(months[k].inc)+'<br>Ausgaben '+fmtEur.format(months[k].exp)+'</p>').join("")||"<p>Noch keine Buchungen in diesem Zeitraum.</p>";
 
       const flt = $("#euerFilterType").value;
       const rows = [...state.ledger].filter(l => flt === "all" || l.type === flt).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
