@@ -31,6 +31,19 @@ async function main(engine){
  }
  try{
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ const visual=await page()
+ await visual.click('[data-view=euer]')
+ for(const width of [320,390,1366])for(const colorScheme of ['dark','light']){
+  await visual.setViewportSize({width,height:820});await visual.emulateMedia({colorScheme})
+  const labels=await visual.locator('#euerChartHost svg text').evaluateAll(nodes=>nodes.map(el=>{
+   const style=getComputedStyle(el)
+   return [style.fill,parseFloat(style.fontSize)*el.getScreenCTM().a,style.color]
+  }))
+  assert.ok(labels.length>=2)
+  assert.ok(labels.every(([ink,h])=>h>=11.5&&(colorScheme==='light'||ink!=='rgb(34, 30, 50)'&&ink!=='rgb(102, 99, 118)')),JSON.stringify(labels))
+  assert.ok(await visual.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+ }
+ await visual.context().close()
  const localDay=await page()
  await localDay.clock.setFixedTime(new Date('2027-01-01T00:01:00+01:00'))
  await localDay.click('#btnNewInvoice')
@@ -89,7 +102,7 @@ async function main(engine){
   await narrow.setViewportSize({width,height:800})
   for(const view of ["invoices", "euer", "clients"]){
    await narrow.locator('[data-view="'+view+'"]').first().click()
-   const region=narrow.locator('[role=region][aria-label*="horizontal"]:visible').first()
+   const region=narrow.locator('[role=region][aria-label*="horizontal"]:visible:has(table)').first()
    await region.locator('td,th').first().waitFor({state:'attached'})
    await region.focus()
    await narrow.keyboard.press('ArrowRight')
