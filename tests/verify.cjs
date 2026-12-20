@@ -63,6 +63,26 @@ async function main(engine){
   return p
  }
  try{
+ {
+  const ui=await page()
+  const card=ui.locator('#invKpis .kpi-card').filter({hasText:'Offene Angebote'})
+  const label=()=>card.locator('.kpi-sub').innerText()
+  assert.equal(await label(),'1 Angebot')
+  await ui.evaluate(()=>{
+    const {state,renderAll}=testApi,q=state.invoices.find(x=>x.kind==='quote')
+    state.invoices.push({...q,id:'quote2'},{...q,id:'quote3',status:'void'},{...q,id:'quote4',convertedTo:'test'})
+    renderAll()
+  })
+  assert.equal(await label(),'2 Angebote')
+  await ui.evaluate(()=>{
+    const {state,renderAll}=testApi
+    for(const i of state.invoices)if(i.kind==='quote'&&i.status!=='void')i.convertedTo='beispiel'
+    renderAll()
+  })
+  assert.equal(await label(),'0 Angebote')
+  assert.match(await card.locator('.kpi-val').innerText(),/^0(?:,00)?\s*€$/)
+  await ui.context().close()
+ }
  await twoWindows(browser,url,src,fileAction)
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
  const visual=await page()
