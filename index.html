@@ -817,12 +817,13 @@
       const invs = state.invoices.filter(i => i.kind === "invoice");
       const openSum = invs.filter(i => ["partial","sent","overdue"].includes(statusOnDate(i))).reduce((a, i) => a + balance(i), 0);
       const paidSum = invs.filter(i => statusOnDate(i) === "paid").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
-      const quotesSum = state.invoices.filter(i => i.kind === "quote"&&!i.convertedTo&&i.status!=="void").reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
+      const openQuotes = state.invoices.filter(i => i.kind === "quote"&&!i.convertedTo&&i.status!=="void"&&i.status!=="converted");
+      const quotesSum = openQuotes.reduce((a, i) => a + calcInvoiceTotals(i).gross, 0);
 
       $("#invKpis").innerHTML =
         '<div class="kpi-card"><div class="kpi-label">Offene Forderungen (Brutto)</div><div class="kpi-val">' + fmtEur.format(openSum) + '</div><div class="kpi-sub">Versendet / Überfällig</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Bezahlte Rechnungen</div><div class="kpi-val pos">' + fmtEur.format(paidSum) + '</div><div class="kpi-sub">' + invs.filter(i => statusOnDate(i) === "paid").length + ' bezahlt</div></div>' +
-        '<div class="kpi-card"><div class="kpi-label">Offene Angebote</div><div class="kpi-val">' + fmtEur.format(quotesSum) + '</div><div class="kpi-sub">' + state.invoices.filter(i => i.kind === "quote").length + ' Angebote</div></div>' +
+        '<div class="kpi-card"><div class="kpi-label">Offene Angebote</div><div class="kpi-val">' + fmtEur.format(quotesSum) + '</div><div class="kpi-sub">' + openQuotes.length + (openQuotes.length===1?' Angebot':' Angebote') + '</div></div>' +
         '<div class="kpi-card"><div class="kpi-label">Kundenstamm</div><div class="kpi-val">' + state.clients.length + '</div><div class="kpi-sub">Aktive Geschäftspartner</div></div>';
 
       const statusLbl = { partial:["Teilzahlung","pill warn"],void:["Storniert","pill"],converted:["Übernommen","pill ok"],draft: ["Entwurf", "pill"], sent: ["Versendet", "pill"], paid: ["Bezahlt", "pill ok"], overdue: ["Überfällig", "pill warn"] };
