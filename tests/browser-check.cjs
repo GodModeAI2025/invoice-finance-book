@@ -23,6 +23,14 @@ async function verify(engine) {
     await page.addInitScript(() => {
       window.scratch = [];
       window.blockScratch = false;
+      window.pdfProbes = 0;
+      const read = Blob.prototype.text;
+      Blob.prototype.text = async function () {
+        const data = await read.call(this);
+        if (this.type !== "application/pdf") return data;
+        window.pdfProbes++;
+        return window.corruptSample ? data.replace("GrandTotalAmount>11.90", "GrandTotalAmount>11.99") : data;
+      };
       const open = IDBFactory.prototype.open;
       IDBFactory.prototype.open = function (name, ...args) {
         if (name.startsWith("browser-check-")) {
@@ -45,16 +53,25 @@ async function verify(engine) {
       assert.deepEqual(results.map(r => r[0]), expected);
       assert.ok(results.every(([, state, detail]) => /^(pass|info|warn|fail)$/.test(state) && detail.trim()));
       assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+      const pdf = results.find(([id]) => id === "pdf");
+      const corrupted = await page.evaluate(() => window.corruptSample);
+      assert.equal(pdf[1], corrupted ? "fail" : "pass");
+      if (!corrupted) assert.match(pdf[2], /factur-x\.xml/);
       return results[0][1];
     };
 
     await trigger.waitFor();
     assert.equal(await dialog.count(), 0);
     assert.deepEqual(await page.evaluate(() => window.scratch), []);
+    assert.equal(await page.evaluate(() => window.pdfProbes), 0);
     await trigger.focus();
     await page.keyboard.press("Enter");
     assert.equal(await complete(), "pass");
-    await page.evaluate(() => { window.blockScratch = true; });
+    await page.evaluate(() => { window.corruptSample = true; });
+    await button("Erneut testen").click();
+    assert.equal(await complete(), "pass"); // Storage still works, only the PDF fails.
+    assert.match(await dialog.getByRole("status").innerText(), /eingeschränkt/);
+    await page.evaluate(() => { window.corruptSample = false; window.blockScratch = true; });
     await button("Erneut testen").click();
     assert.equal(await complete(), "fail");
     assert.match(await dialog.getByRole("status").innerText(), /eingeschränkt/);
@@ -65,7 +82,8 @@ async function verify(engine) {
     assert.equal(await complete(), "pass");
     await button("Schließen").click();
     await dialog.waitFor({ state: "hidden" });
-    assert.equal(await page.evaluate(() => new Set(window.scratch).size), 3);
+    assert.equal(await page.evaluate(() => window.pdfProbes), 4);
+    assert.equal(await page.evaluate(() => new Set(window.scratch).size), 4);
     const leftovers = await page.evaluate(async () => ({
       marker: localStorage.getItem("browser-check-sentinel"),
       keys: Object.keys(localStorage).filter(k => k.startsWith("browser-check-") && k !== "browser-check-sentinel"),
@@ -74,7 +92,7 @@ async function verify(engine) {
     }));
     assert.deepEqual(leftovers, { marker: "untouched", keys: [], db: [] });
     assert.deepEqual(unexpected, []);
-    console.log(engine.name(), "OK", expected.length, "checks, storage failure, retry and cleanup");
+    console.log(engine.name(), "OK", expected.length, "checks, altered ZUGFeRD total, storage failure, retry and cleanup");
   } finally { await browser.close(); }
 }
 
