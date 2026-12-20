@@ -34,6 +34,14 @@ Neue Buchungen verwenden den aktuellen lokalen Kalendertag. Die Vorgabe für das
 
 Achsen und Legende richten sich nach dem Farbschema. Unter dem Diagramm lassen sich Einnahmen und Ausgaben pro Monat als Liste öffnen.
 
+## Browser testen
+
+Wähle oben **Browser testen**. Der Test prüft, ob der Browser Belegdaten speichern, Dateien lesen und Binärdaten für den PDF-Export vorbereiten kann. Die inhaltliche Prüfung einer konkreten Rechnung erfolgt beim Erstellen des ZUGFeRD-PDFs. Der Browsertest stellt keine Rechnung aus.
+
+**Bestanden** bedeutet, dass ein kurzer Funktionstest gelungen ist. Bei Einschränkungen findest du neben dem Ergebnis einen Hinweis. Nach einer Änderung der Einstellungen kannst du **Erneut testen** wählen. Die Speicherprobe nutzt eine eigene temporäre Datenbank.
+
+Mit Node.js und Playwright lässt sich der Dialog in Chromium und WebKit über `node tests/browser-check.cjs` prüfen.
+
 ## Lokal öffnen
 
 Die Datei `index.html` herunterladen und direkt in einem aktuellen Browser öffnen. Für den Start wird kein Server benötigt. Die Browserdaten hängen vom Profil und vom Speicherort ab. Dateistart und Website können getrennte Bestände haben. Vor einem Browserwechsel wichtige Daten separat sichern.
