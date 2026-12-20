@@ -36,7 +36,7 @@ Achsen und Legende richten sich nach dem Farbschema. Unter dem Diagramm lassen s
 
 ## Browser testen
 
-Wähle oben **Browser testen**. Der Test prüft, ob der Browser Belegdaten speichern, Dateien lesen und Binärdaten für den PDF-Export vorbereiten kann. Die inhaltliche Prüfung einer konkreten Rechnung erfolgt beim Erstellen des ZUGFeRD-PDFs. Der Browsertest stellt keine Rechnung aus.
+Wähle oben **Browser testen**. Der Test prüft Speicher und Dateizugriff. Für **ZUGFeRD** erzeugt er mit erfundenen Daten ein PDF im Arbeitsspeicher. Er liest die eingebettete `factur-x.xml` und vergleicht Profilkennung, Rechnungsnummer und Gesamtbetrag mit den Testdaten. Er verwendet keine eigenen Belegdaten, vergibt keine Rechnungsnummer und startet keinen Download. Die vollständige [Formatprüfung der Testrechnungen](docs/TESTS.md#zugferd-dateien-prüfen) läuft separat.
 
 **Bestanden** bedeutet, dass ein kurzer Funktionstest gelungen ist. Bei Einschränkungen findest du neben dem Ergebnis einen Hinweis. Nach einer Änderung der Einstellungen kannst du **Erneut testen** wählen. Die Speicherprobe nutzt eine eigene temporäre Datenbank.
 

@@ -6,12 +6,12 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#f8f8fb">
-  <title>Rechnungs-, Angebots- &amp; EÜR-Finanzbuch · Local-First Buchhaltung</title>
+  <title>FinanzBuch Lokal · ZUGFeRD-E-Rechnungen, Angebote und EÜR</title>
 <meta property="og:type" content="website">
-<meta property="og:title" content="Rechnungs-, Angebots- &amp; EÜR-Finanzbuch · Local-First Buchhaltung">
-<meta property="og:description" content="Rechnungs-, Angebots- und EÜR-Finanzbuch mit ZUGFeRD-PDF, DIN-Druck und Belegen als eigenständige HTML-App, lokal im Browser.">
+<meta property="og:title" content="FinanzBuch Lokal · ZUGFeRD-E-Rechnungen, Angebote und EÜR">
+<meta property="og:description" content="Erstelle E-Rechnungen mit ZUGFeRD für deutsche Anschriften in Euro. Das PDF/A-3b enthält die Rechnungsdaten auch als XML im Profil EN 16931.">
 <meta property="og:url" content="https://godmodeai2025.github.io/invoice-finance-book/">
-<meta name="description" content="Rechnungs-, Angebots- und EÜR-Finanzbuch mit ZUGFeRD-PDF, DIN-Druck und Belegen als eigenständige HTML-App, lokal im Browser.">
+<meta name="description" content="Erstelle E-Rechnungen mit ZUGFeRD für deutsche Anschriften in Euro. Das PDF/A-3b enthält die Rechnungsdaten auch als XML im Profil EN 16931.">
 <meta property="og:image" content="https://godmodeai2025.github.io/invoice-finance-book/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -314,6 +314,15 @@
       header.topbar nav button { padding-inline: 8px; }
     }
 
+    .topbar .feature-note {
+      display: block; color: var(--sub); margin-block-start: 2px;
+      font-size: .82rem; font-weight: 500; line-height: 1.3; letter-spacing: normal;
+      white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
+    }
+    .topbar .brand-title { line-height: 1.2; }
+    .invoice-export-note { margin: 0 0 14px; color: var(--sub); font-size: .92rem; line-height: 1.5; }
+    .invoice-export-note strong { color: var(--ink); }
+
     /* Browser testen */
     .topbar .check-browser, #browserCheck button {
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -402,7 +411,7 @@
           <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z"/><path d="M8 7h8M8 11h8M8 15h5"/>
         </svg>
       </div>
-      <span class="brand-title">Rechnungs- &amp; EÜR-Finanzbuch</span>
+      <span class="brand-title">Rechnungs- &amp; EÜR-Finanzbuch<span class="feature-note">E-Rechnungen mit ZUGFeRD</span></span>
       <button type="button" class="check-browser" id="testBrowser" aria-haspopup="dialog" aria-controls="browserCheck" hidden>
         <svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="14" rx="3"/><path d="M5.5 11H8l2-4 3.3 7 2.1-4H18M8 21h8m-4-3v3"/></svg><span>Browser testen</span>
       </button>
@@ -444,6 +453,7 @@
             <button id="btnNewInvoice" class="btn primary">+ Neue Rechnung</button>
           </div>
         </div>
+        <p class="invoice-export-note">Unter „Druckvorschau &amp; PDF“ kannst du ausgestellte Rechnungen als <strong>ZUGFeRD-PDF</strong> mit eingebetteter XML-Datei (EN 16931) laden. Das gilt für Rechnungen in Euro mit deutschen Anschriften.</p>
         <div class="table-scroll" role="region" tabindex="0" aria-label="Rechnungen und Angebote · horizontal blättern">
           <table id="invoicesTable" class="data-table"></table>
         </div>
@@ -645,6 +655,8 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
+  // Only the opt-in browser check uses this fixed sample, never a saved invoice.
+  let buildZugferdSample;
   (() => {
     "use strict";
 
@@ -1622,6 +1634,18 @@
       });
       return { pages, used };
     }
+
+    buildZugferdSample = () => {
+      // Supply both parties and the tax mode so no defaults come from the user's data.
+      const model = invoiceModel({
+        kind: "invoice", status: "issued", number: "BROWSER-TEST", currency: "EUR",
+        date: "2026-01-05", serviceDate: "2026-01-05", due: "2026-01-19",
+        sender: { company: "Musterfirma", street: "Musterweg 1", city: "10115 Berlin", taxId: "DE123456789" },
+        recipient: { name: "Testkunde", street: "Testweg 2", city: "50667 Köln" },
+        ku: false, vatBasis: "category", items: [{ desc: "Prüfung", qty: 2, price: 5, unit: "Stk.", vat: 19 }]
+      });
+      return invoicePdf(model, invoiceLayout(model, invoiceFonts()));
+    };
 
     function clearIssueError() {
       const field = $("#invoiceForm [aria-errormessage]");
@@ -8234,13 +8258,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return pass("Ein temporärer Eintrag wurde geschrieben, gelesen und entfernt.");
     }, "Erlaube Website-Daten und prüfe den freien Speicher. Sichere wichtige Änderungen zusätzlich als Datei.");
 
-    check("pdf", "ZUGFeRD-PDF vorbereiten", async () => {
-      const id = crypto.getRandomValues(new Uint16Array(8));
-      const xml = "<Test>Grün</Test>";
-      const sample = new Blob([id, new TextEncoder().encode(xml)]);
-      if (await sample.slice(id.byteLength).text() !== xml) throw new Error();
-      return pass("Die PDF-Kennung und ein XML-Testtext wurden als Binärdaten erzeugt. Eine Rechnung wurde weder erstellt noch validiert.");
-    }, "Der PDF-Export benötigt Web Crypto und UTF-8. Öffne das Finanzbuch über HTTPS in einem aktuellen Browser.", true);
+    check("pdf", "ZUGFeRD-E-Rechnung", async () => {
+      // Read back our own uncompressed XML stream. Formal validation runs separately.
+      const pdf = await buildZugferdSample().text();
+      const stream = /\/Type \/EmbeddedFile\b[^\n]*\nstream\n([\s\S]*?)\nendstream/.exec(pdf);
+      if (!pdf.startsWith("%PDF-1.7") || !pdf.endsWith("%%EOF\n") || !stream ||
+          !pdf.includes("/F (factur-x.xml)") || !pdf.includes("/AFRelationship /Alternative")) throw new Error();
+      const xml = new DOMParser().parseFromString(stream[1], "application/xml");
+      const field = (node, name) => node?.getElementsByTagNameNS("*", name)[0];
+      const number = field(field(xml, "ExchangedDocument"), "ID");
+      const profile = field(field(xml, "GuidelineSpecifiedDocumentContextParameter"), "ID");
+      const gross = field(xml, "GrandTotalAmount");
+      if (xml.documentElement.localName !== "CrossIndustryInvoice" || field(xml, "parsererror") ||
+          profile?.textContent !== "urn:cen.eu:en16931:2017" || number?.textContent !== "BROWSER-TEST" ||
+          gross?.textContent !== "11.90") throw new Error();
+      return pass("Test-PDF erstellt und factur-x.xml ausgelesen. Rechnungsnummer und Gesamtbetrag stimmen mit den Testdaten überein. Es wurde keine Rechnung ausgestellt.");
+    }, "Das Test-PDF oder sein XML-Anhang konnte nicht geprüft werden. Lade die Seite in einem aktuellen Browser neu und wiederhole den Test.", true);
 
     check("file", "Belege und Dateiexport", async release => {
       const file = new Blob(["Dateiprobe"], { type: "text/plain" });
