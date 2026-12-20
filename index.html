@@ -646,6 +646,41 @@
     let saveTimer = null;
 
     const bc = "BroadcastChannel" in window ? new BroadcastChannel("invoice-finance-book-sync") : null;
+    // Manche Browser teilen bei file: den lokalen Speicher ohne Kanalzustellung.
+    // Es wird nur eine Änderungskennung abgelegt, keine zweite Kopie des Bestands.
+    const fileKey="invoice-finance-book:change:"+location.pathname;
+    const fileTab=Math.random().toString(36).slice(2);
+    let readActive=false,lastRead="";
+    function announceFile(){
+      if(location.protocol!=="file:"||(false))return;
+      try{localStorage.setItem(fileKey+":"+(""),fileTab+":"+Date.now()+":"+Math.random())}catch{}
+    }
+    async function readFileChanges(){
+      if(location.protocol!=="file:"||readActive||(false))return;
+      const key=fileKey+":"+("");
+      let marker;
+      try{marker=localStorage.getItem(key)}catch{return}
+      if(!marker||marker===lastRead||marker.startsWith(fileTab+":"))return;
+      readActive=true;
+      try{
+        const applied=await (async()=>{
+          const busy=()=>dirty||writing||document.querySelector("dialog[open]:not(#exportDialog)");
+          if(busy())return false;
+          const current=await loadData();
+          if(busy()||!current)return false;
+          if(current.updatedAt===storedAt)return;
+          storedAt=current.updatedAt;
+          state=current;baseFinance=structuredClone(current);renderAll();
+        })();
+        if(applied!==false)lastRead=marker
+      }catch{lastRead=marker;toast("Der lokale Bestand konnte nicht geladen werden.")}finally{readActive=false}
+    }
+    function watchFile(){
+      if(location.protocol!=="file:"||(false))return;
+      window.addEventListener("focus",readFileChanges);
+      document.addEventListener("visibilitychange",()=>{if(!document.hidden)readFileChanges()});
+      setInterval(()=>{if(!document.hidden)readFileChanges()},800)
+    }
     let dirty=false,writing=false;
     if(bc)bc.onmessage=async({data})=>{
       if(!data||data.sender===NODE_ID||data.type!=="refresh")return;
@@ -665,6 +700,7 @@
         dirty=state.updatedAt!==snapshot.updatedAt;
         if(!dirty&&saved!==snapshot){state=saved;renderAll()}
         if(!dirty){pill.className="pill ok";pill.textContent="Lokal gespeichert"}
+        announceFile();
         bc?.postMessage({sender:NODE_ID,type:"refresh"})
       }catch{
         pill.className="pill";pill.textContent="Nicht gespeichert · JSON sichern";
@@ -1171,7 +1207,10 @@
       });
       download("euer-steuerberater.csv", "\uFEFF" + [header, ...lines].join("\n"), "text/csv;charset=utf-8");
     };
-    $("#btnExpJson").onclick = () => download("finanzbuch-backup.json", JSON.stringify(state, null, 2), "application/json");
+    $("#btnExpJson").onclick = async () => {
+      await readFileChanges();
+      download("finanzbuch-backup.json", JSON.stringify(state, null, 2), "application/json")
+    };
     function validateBackup(p){
       const ids=a=>Array.isArray(a)&&a.every(x=>typeof x?.id==="string"&&/^[\w.-]+$/.test(x.id))&&new Set(a.map(x=>x.id)).size===a.length;
       if(!p?.profile||![p.ledger,p.invoices,p.clients].every(ids))throw Error("Unvollständige Sicherung");
@@ -1239,7 +1278,7 @@
     (async () => {
       const saved = await loadData();
       if(saved&&Array.isArray(saved.ledger)){state=saved;storedAt=saved.updatedAt??null;baseFinance=structuredClone(saved)}
-      renderAll();
+      renderAll();watchFile();
     })();
 
 
