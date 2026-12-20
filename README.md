@@ -1,6 +1,26 @@
 # FinanzBuch Lokal
 
-Angebote lassen sich einmal in eine Rechnung übernehmen. Teilzahlungen werden zum Zahlungstag anteilig nach Steuersatz verteilt. Steuerbefreiung nach § 19 UStG und 0 % bleiben getrennt. Storno markiert unbezahlte Belege intern. Keine Korrekturrechnung, E-Rechnung, verbindliche Steuerberechnung, DATEV- oder GoBD-Zusage.
+Angebote lassen sich einmal in eine Rechnung übernehmen. Teilzahlungen werden zum Zahlungstag anteilig nach Steuersatz verteilt. Steuerbefreiung nach § 19 UStG und 0 % bleiben getrennt. Storno markiert unbezahlte Belege intern. Die App gibt keine Zusage zur Steuerberechnung, DATEV-Kompatibilität oder GoBD-Konformität.
+
+## ZUGFeRD-PDF erstellen
+
+1. Prüfe unter **Firmendaten / § 19** Name, Anschrift, Steuernummer oder USt-IdNr. und gegebenenfalls die IBAN. Gib bei Firma und Kunde die fünfstellige PLZ mit dem Ort an.
+2. Öffne **Neue Rechnung**. Wähle **Ausgestellt**, ergänze das Liefer- oder Leistungsdatum und die Positionen. Trage bei Bedarf die Käuferreferenz und die Lieferantennummer beim Kunden ein.
+3. Mit **Ausstellen und zur Vorschau** schreibst du die Rechnung fest. Prüfe die Angaben. **ZUGFeRD-PDF laden** speichert eine A4-Datei mit sichtbarer Rechnung und eingebetteter `factur-x.xml`. Es erfolgt kein Versand.
+
+Bei vorhandenen Rechnungen führt **Druckvorschau & PDF** zum Download. Einen Entwurf kannst du dort über **Entwurf prüfen …** vervollständigen. Auf kleinen Bildschirmen zeigt **PDF-Ansicht** die Seitenaufteilung. **Drucken ohne XML** öffnet den normalen Druckdialog. Ein dort gespeichertes PDF enthält keine E-Rechnung. Gib für ZUGFeRD die heruntergeladene Originaldatei weiter.
+
+[Beispiel mit fiktiven Daten herunterladen](docs/Musterrechnung-ZUGFeRD.pdf) · [Prüfung und Grenzen](docs/TESTS.md#zugferd-dateien-prüfen)
+
+### Welche Rechnungen unterstützt der Export?
+
+- Inländische Rechnungen mit deutschen Anschriften und EUR im Profil **EN 16931**. Die Anwendung erzeugt PDF/A-3b und UN/CEFACT CII, Rechnungstyp 380. Die Erzeugung funktioniert auch direkt aus der lokalen HTML-Datei.
+- 19 %, 7 %, 0 % und Steuerbefreiung nach § 19 UStG. Der Nullsteuersatz und die Befreiung haben unterschiedliche Steuerkategorien. Bis zu 1.000 Positionen, Centpreise und Mengen mit bis zu sechs Nachkommastellen sind möglich. Die Einheit lässt sich aus Vorschlägen wählen.
+- Gespeicherte Teilzahlungen und Gegenbuchungen bestimmen den offenen Betrag. Frühere Rechnungen behalten ihre Beträge und Adressen. Wenn die alte Rundung je Position von der heutigen Rundung je Steuersatz abweicht, bleibt die Originalrechnung druckbar. Der Export erklärt, warum sich daraus keine identische strukturierte Fassung erzeugen lässt.
+- Die Steuernummer dient zusätzlich als Verkäuferkennung, wenn weder eine USt-IdNr. noch eine gesonderte Lieferantennummer vorliegt. Es findet keine Abfrage bei Finanzbehörden oder Banken statt.
+- Angebote, Entwürfe und intern stornierte Belege bleiben beim normalen Druck. Dieses Profil umfasst keine XRechnung, keinen Versand über Peppol, keine Gutschriften und keine Sonderfälle wie Reverse Charge. Die fachliche Prüfung der eigenen Angaben und der Empfängervorgaben bleibt erforderlich.
+
+Die Tests verwenden die Regeln von [ZUGFeRD 2.5.2 / Factur-X 1.09.2](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-252-deutsch) und prüfen zusätzlich [ZUGFeRD 2.6 / Factur-X 1.10](https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch). Weitere Hinweise gibt das [Bundesfinanzministerium zur E-Rechnung](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.htm).
 
 ## Bedienung
 
@@ -24,4 +44,4 @@ WebMCP wird abhängig von der Browserunterstützung registriert. Die Offline-Fun
 
 ## Prüfung und Lizenz
 
-Siehe [lokale Tests](docs/TESTS.md) und [Lizenz](LICENSE).
+Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Für die eingebetteten Schriften und das Farbprofil gelten die in der [Architektur](docs/ARCHITEKTUR.md#eingebettete-ressourcen) angegebenen Lizenzen.
