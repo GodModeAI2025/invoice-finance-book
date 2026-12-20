@@ -130,6 +130,35 @@ async function main(engine){
  for(const t of [left,right]){
    await t.reload();await t.waitForFunction(()=>testApi.state.clients.some(x=>x.name==='Aktualisiert'&&x.city==='Zweiter Ort'))
  }
+ const openCustomer=async t=>{
+  await t.click('[data-view=clients]');await t.click('[data-edit-cl="cl-1"]')
+ }
+ const saveCustomer=async t=>{await t.click('#clientForm [type=submit]');await saved(t)}
+ for(const t of [left,right])await openCustomer(t)
+ await left.fill('#clCity','Prüfstadt');await saveCustomer(left);await left.waitForTimeout(680)
+ await right.fill('#clVatId','DE000000001');await saveCustomer(right)
+ const checkCustomer=async(t,fields)=>{
+  await t.reload()
+  await t.waitForFunction(()=>testApi.state.clients.some(x=>x.city==='Prüfstadt'))
+  await t.click('#btnExport')
+  const download=t.waitForEvent('download');await t.click('#btnExpJson')
+  const row=JSON.parse(fs.readFileSync(await (await download).path(),'utf8')).clients.find(x=>x.id==='cl-1')
+  for(const [key,value] of Object.entries(fields))assert.equal(row[key],value,key)
+  await t.keyboard.press('Escape')
+ }
+ for(const t of [left,right])await checkCustomer(t,{city:'Prüfstadt',vatId:'DE000000001'})
+ for(const t of [left,right])await openCustomer(t)
+ await left.fill('#clName','Test GmbH');await left.fill('#clStreet','Testweg 1');await saveCustomer(left)
+ await right.fill('#clContact','Kontakt');await right.fill('#clEmail','mail@example.invalid');await saveCustomer(right)
+ for(const t of [left,right])await checkCustomer(t,{name:'Test GmbH',street:'Testweg 1',contact:'Kontakt',email:'mail@example.invalid',city:'Prüfstadt',vatId:'DE000000001'})
+ for(const t of [left,right])await openCustomer(t)
+ await left.fill('#clVatId','DE000000002');await saveCustomer(left)
+ right.removeAllListeners('dialog')
+ let asked=false
+ right.on('dialog',d=>{asked=/USt-IdNr/.test(d.message());d.accept('2')})
+ await right.fill('#clVatId','DE000000003');await saveCustomer(right)
+ assert.equal(asked,true)
+ await checkCustomer(left,{vatId:'DE000000003'})
  await left.context().close()
  const result=await p.evaluate(()=>{
  const {state,payment,balance,convert,calcInvoiceTotals,renderAll,buildDinHtml,markDirty}=testApi
