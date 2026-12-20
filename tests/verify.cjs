@@ -6,6 +6,39 @@ const hooks='today,statusOnDate,get state(){return state},reversePayment,payment
 const cut=src.lastIndexOf('})();',src.indexOf('// Native Schaltflächen')-1)
 assert.ok(cut>0)
 fs.writeFileSync(file,src.slice(0,cut)+'\nwindow.testApi={'+hooks+'};\n'+src.slice(cut))
+async function twoWindows(browser,localFile,source,action){
+ for(const web of [false,true]){
+  const context=await browser.newContext({viewport:{width:1280,height:940}})
+  try{
+   const target=web?'https://offline.invalid/example/index.html':localFile
+   await context.route(/^https?:/,route=>route.request().url().split('?')[0]===target?route.fulfill({contentType:'text/html',body:source}):route.abort())
+   const a=await context.newPage(),b=await context.newPage()
+   for(const p of [a,b]){
+    p.setDefaultTimeout(5800)
+    p.on('dialog',d=>d.accept())
+    await p.goto(target);await p.waitForTimeout(325)
+   }
+   const token='Synchronprobe841'
+   const [menu,control]=await action(a,b,token)
+   await b.bringToFront()
+   await b.waitForFunction(t=>document.body.innerText.includes(t)||[...document.querySelectorAll('input,textarea')].some(e=>e.value===t),token)
+   if(control==='#btnExpMd')await b.locator('[data-rec]').filter({hasText:token}).click()
+   if(menu)await b.click(menu)
+   const [file]=await Promise.all([b.waitForEvent('download'),b.click(control)])
+   const data=fs.readFileSync(await file.path(),'utf8')
+   assert.ok(data.includes(token),'Empfangener Inhalt fehlt im Export')
+   if(control==='#io-exp')assert.doesNotMatch(data,/secretNote|secretIniBonus|SL-Detail/)
+   console.log(web?'Gemeinsamer Testursprung OK':'Lokale Datei OK')
+  }finally{await context.close()}
+ }
+}
+
+const fileAction=async(a,b,token)=>{
+  for(const t of [a,b])await t.click('[data-view=clients]')
+  await a.click('#btnNewClient');await a.fill('#clName',token);await a.fill('#clStreet','Testweg');await a.fill('#clCity','00000 Probe')
+  await a.click('#clientForm [type=submit]')
+  return ['#btnExport','#btnExpJson']
+}
 async function main(engine){
  const browser=await pw[engine].launch(engine==='chromium'?{executablePath:process.env.CHROMIUM_PATH}:{})
  async function page(profile='',context){
@@ -30,6 +63,7 @@ async function main(engine){
   return p
  }
  try{
+ await twoWindows(browser,url,src,fileAction)
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
  const visual=await page()
  await visual.click('[data-view=euer]')

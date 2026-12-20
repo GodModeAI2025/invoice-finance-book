@@ -65,3 +65,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 ## Monatsliste unabhängig vom Diagramm anzeigen
 
 Nur die Monatsgrafik lässt sich horizontal verschieben. Mit den Pfeiltasten gelangt man zum nächsten Monat. Die Prüfung umfasst Anfang, Ende, Summen, Tastatur und Touch in beiden Farbschemata.
+
+## Neue Kunden im zweiten lokalen Dateitab anzeigen
+
+Die Prüfung öffnet zwei Kundenlisten und legt einen neuen Kunden an. Die zweite Ansicht und die dort heruntergeladene Sicherung enthalten dieselbe Zuordnung. Beide Browser öffnen die App direkt als Datei und an einem vollständig lokal abgefangenen gemeinsamen HTTPS-Ursprung.
