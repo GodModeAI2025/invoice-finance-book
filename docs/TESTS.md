@@ -61,3 +61,7 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Achsen und Legende richten sich nach dem Farbschema. Unter dem Diagramm lassen sich Einnahmen und Ausgaben pro Monat als Liste öffnen.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Monatsliste unabhängig vom Diagramm anzeigen
+
+Nur die Monatsgrafik lässt sich horizontal verschieben. Mit den Pfeiltasten gelangt man zum nächsten Monat. Die Prüfung umfasst Anfang, Ende, Summen, Tastatur und Touch in beiden Farbschemata.
