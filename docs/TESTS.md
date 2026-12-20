@@ -49,3 +49,9 @@ Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tes
 Der Kundenstamm verwendet für Dialog und Abgleich dieselben sechs Felder einschließlich der USt-IdNr. Bei abweichenden Änderungen derselben Angabe stehen die gespeicherte und die eigene Fassung zur Auswahl. Die Prüfung umfasst Reload und JSON-Downloads. Es findet keine externe Prüfung von Kennnummern statt.
 
 Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
+
+## Lokales Buchungsdatum und Zahlungsziel vorbelegen
+
+Neue Buchungen verwenden den aktuellen lokalen Kalendertag. Die Vorgabe für das Zahlungsziel liegt 14 Kalendertage später.
+
+Mit Node.js und Playwright, installierten Browsern Chromium und WebKit, node tests/verify.cjs im Projektordner ausführen. Die Prüfung verwendet eine temporäre Kopie mit lokalem Testzugriff, getrennte Browserkontexte und synthetische Daten. Die WebMCP-Profile werden durch Testdoubles bereitgestellt. Die Prüfung ersetzt keine Abnahme auf physischen Geräten.
