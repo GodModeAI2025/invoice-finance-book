@@ -712,7 +712,7 @@
       const left=balance(i);
       return left===0?"paid":left===calcInvoiceTotals(i).gross?"sent":"partial"
     }
-    function today(){const d=new Date();return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+    function today(offset=0){const d=new Date();d.setDate(d.getDate()+offset);return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
     function convert(q){
       if(q.kind!=="quote"||q.convertedTo||q.status==="void")return;
       const i={...structuredClone(q),sender:undefined,recipient:undefined,id:uid(),kind:"invoice",number:nextNumber("invoice"),date:today(),due:today(),status:"draft",source:q.number,updatedAt:Date.now()};
@@ -1009,7 +1009,7 @@
       $("#iStatus").value = inv ? inv.status : "draft";
       $("#iDate").value=inv?inv.date:today();
       $("#serviceDate").value=inv?.serviceDate||"";
-      $("#iDue").value = inv ? inv.due : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      $("#iDue").value = inv ? inv.due : today(14);
       editingLines = inv ? inv.items.map(x => ({ ...x })) : [{ desc: "Beratungsleistung", qty: 1, unit: "Tag", price: 1500, vat: 19 }];
       $("#btnDelInvoice").classList.toggle("hidden", !inv||!!source);
       renderLineItems();
@@ -1090,7 +1090,7 @@
 
     $("#euerFilterType").onchange = renderEuer;
     $("#btnNewBooking").onclick = () => {
-      $("#bDate").value = new Date().toISOString().slice(0, 10);
+      $("#bDate").value=today();
       $("#bDesc").value = ""; $("#bNet").value = ""; $("#bReceipt").value = "";
       $("#bookingDialog").showModal();
     };

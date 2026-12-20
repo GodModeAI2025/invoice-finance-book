@@ -31,6 +31,15 @@ async function main(engine){
  }
  try{
  const p=await page(),click=s=>p.locator(s).click(),fill=(s,v)=>p.locator(s).fill(v),val=s=>p.inputValue(s),txt=s=>p.locator(s).textContent()
+ const localDay=await page()
+ await localDay.clock.setFixedTime(new Date('2027-01-01T00:01:00+01:00'))
+ await localDay.click('#btnNewInvoice')
+ assert.equal(await localDay.inputValue('#iDate'),'2027-01-01')
+ assert.equal(await localDay.inputValue('#iDue'),'2027-01-15')
+ await localDay.keyboard.press('Escape')
+ await localDay.click('[data-view=euer]');await localDay.click('#btnNewBooking')
+ assert.equal(await localDay.inputValue('#bDate'),'2027-01-01')
+ await localDay.context().close()
  for(const width of [320,390,768,1280]){
   await p.setViewportSize({width,height:860});await p.emulateMedia({colorScheme:width%3?'dark':'light'})
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Breite '+width)
