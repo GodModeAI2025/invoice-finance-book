@@ -501,12 +501,14 @@
     }
     let storedAt=null,baseFinance=null,replaceFinance=false;
     const equalFinance=(x,y)=>JSON.stringify(x,(k,v)=>k==="updatedAt"?undefined:v)===JSON.stringify(y,(k,v)=>k==="updatedAt"?undefined:v);
+    // Formular, Laden und paralleler Abgleich verwenden dieselbe Feldliste.
+    const clientFields={name:"#clName",contact:"#clContact",email:"#clEmail",street:"#clStreet",city:"#clCity",vatId:"#clVatId"};
     function fieldChanges(prior,local,disk,fields){
       const combined=structuredClone(disk);
       for(const field of fields){
         if(equalFinance(local[field],prior[field]))continue;
         if(!equalFinance(disk[field],prior[field])&&!equalFinance(disk[field],local[field])){
-          const label={name:"Name",city:"Ort",street:"Straße",contact:"Kontakt",email:"E-Mail",company:"Firma",items:"Positionen",serviceDate:"Leistungsdatum",due:"Zahlungsziel",date:"Belegdatum",number:"Belegnummer"}[field]||"Angabe";
+          const label={vatId:"USt-IdNr.",name:"Name",city:"Ort",street:"Straße",contact:"Kontakt",email:"E-Mail",company:"Firma",items:"Positionen",serviceDate:"Leistungsdatum",due:"Zahlungsziel",date:"Belegdatum",number:"Belegnummer"}[field]||"Angabe";
           const answer=prompt("Parallele Änderung · "+label+". Gespeichert „"+JSON.stringify(disk[field])+"“, eigene Fassung „"+JSON.stringify(local[field])+"“. 1 = gespeicherte Angabe, 2 = eigene Eingabe. Abbrechen behält die lokale Fassung ungespeichert.");
           if(answer==="1")continue;
           if(answer!=="2")throw Error("Feldkonflikt")
@@ -530,7 +532,7 @@
           if(!prior||!current)conflict();
           if(equalFinance(prior,current)){Object.assign(current,row);continue}
           if(type==="clients"){
-            Object.assign(current,fieldChanges(prior,row,current,["name","contact","email","street","city"]))
+            Object.assign(current,fieldChanges(prior,row,current,Object.keys(clientFields)))
           }else if(type==="invoices"&&[prior,row,current].every(r=>r.status==="draft"&&r.clientId===prior.clientId&&r.kind===prior.kind&&!r.source&&!r.payments?.length&&!r.bookedToEuer)){
             Object.assign(current,fieldChanges(prior,row,current,["date","due","serviceDate","number","items"]));
             if(current.due<current.date)conflict()
@@ -1016,12 +1018,7 @@
 
     function openClientDialog(c = null) {
       $("#clId").value = c ? c.id : "";
-      $("#clName").value = c ? c.name : "";
-      $("#clContact").value = c ? (c.contact || "") : "";
-      $("#clEmail").value = c ? (c.email || "") : "";
-      $("#clStreet").value = c ? (c.street || "") : "";
-      $("#clCity").value = c ? (c.city || "") : "";
-      $("#clVatId").value = c ? (c.vatId || "") : "";
+      for(const [key,selector] of Object.entries(clientFields))$(selector).value=c?.[key]??"";
       $("#btnDelClient").classList.toggle("hidden", !c);
       $("#clientDialog").showModal();
     }
@@ -1120,9 +1117,16 @@
     $("#clientForm").onsubmit = (e) => {
       e.preventDefault();
       const id = $("#clId").value || "cl-" + uid().slice(0, 6);
-      const item = { id, name: $("#clName").value.trim(), contact: $("#clContact").value.trim(), email: $("#clEmail").value.trim(), street: $("#clStreet").value.trim(), city: $("#clCity").value.trim(), vatId: $("#clVatId").value.trim(), updatedAt: Date.now() };
-      const idx = state.clients.findIndex(c => c.id === id);
-      if (idx >= 0) state.clients[idx] = item; else state.clients.push(item);
+      const idx=state.clients.findIndex(c=>c.id===id);
+      const item={...state.clients[idx],id,updatedAt:Date.now()};
+      for(const [key,selector] of Object.entries(clientFields)){
+        const control=$(selector);
+        item[key]=control.value.trim();
+        if(control.required&&!item[key]){
+          control.value="";control.reportValidity();return
+        }
+      }
+      if(idx>=0)state.clients[idx]=item;else state.clients.push(item);
       markDirty(); renderAll(); $("#clientDialog").close();
     };
     $("#btnDelClient").onclick = () => { if(!confirm("Geöffneten Kunden löschen?"))return; if(state.invoices.some(x=>x.clientId===$("#clId").value))return toast("Kunde ist mit Belegen verknüpft");state.clients = state.clients.filter(c => c.id !== $("#clId").value); markDirty(); renderAll(); $("#clientDialog").close(); };
