@@ -714,7 +714,7 @@ footer.legal #sourceOpen{color:var(--ink)}
         <div class="field"><label for="clContact">Ansprechpartner</label><input id="clContact"></div>
         <div class="field"><label for="clEmail">E-Mail</label><input id="clEmail" type="email"></div>
         <div class="field full"><label for="clStreet">Straße &amp; Hausnummer</label><input id="clStreet" required></div>
-        <div class="field"><label for="clCity">PLZ &amp; Ort</label><input id="clCity" placeholder="76133 Karlsruhe" required></div>
+        <div class="field"><label for="clCity">PLZ &amp; Ort</label><input id="clCity" placeholder="00004 Teststadt" required></div>
         <div class="field"><label for="clVatId">USt-IdNr. (optional)</label><input id="clVatId"></div>
       </div>
       <div class="dlg-foot">
@@ -732,7 +732,7 @@ footer.legal #sourceOpen{color:var(--ink)}
       <div class="dlg-body form-grid">
         <div class="field full"><label for="pCompany">Firmenname / Absender</label><input id="pCompany" required></div>
         <div class="field"><label for="pStreet">Straße &amp; Nr.</label><input id="pStreet" required></div>
-        <div class="field"><label for="pCity">PLZ &amp; Ort</label><input id="pCity" placeholder="76133 Karlsruhe" required></div>
+        <div class="field"><label for="pCity">PLZ &amp; Ort</label><input id="pCity" placeholder="00004 Teststadt" required></div>
         <div class="field"><label for="pTax">Steuernummer / USt-IdNr.</label><input id="pTax"></div>
         <div class="field"><label for="pIban">IBAN</label><input id="pIban"></div>
         <div class="field"><label for="pBank">Bank &amp; BIC</label><input id="pBank"></div>
@@ -1064,19 +1064,19 @@ footer.legal #sourceOpen{color:var(--ink)}
         schemaVersion: 1,
         updatedAt: now,
         profile: {
-          company: "Muster-Beratung Digital GmbH",
-          street: "Kaiserstraße 42",
-          city: "76133 Karlsruhe",
-          taxId: "DE123456789",
-          iban: "DE89 3704 0044 0532 0130 00",
-          bank: "Musterbank Süd · COBADEFFXXX",
-          email: "buchhaltung@muster-beratung.example",
+          company: "Demobetrieb · Beratung",
+          street: "Demoweg 42",
+          city: "00004 Teststadt",
+          taxId: "DE000000000",
+          iban: "",
+          bank: "",
+          email: "buchhaltung@betrieb.example",
           kleinunternehmer: false
         },
         clients: [
-          { id: "cl-1", name: "Südwest Energie GmbH", contact: "Dr. Hannah Weber", street: "Durlacher Allee 18", city: "76131 Karlsruhe", email: "rechnungen@suedwest-energie.example", vatId: "DE298765432", updatedAt: now },
-          { id: "cl-2", name: "Neckar Maschinenbau AG", contact: "Tobias Lindner", street: "Industriering 7", city: "70565 Stuttgart", email: "fibu@neckar-mb.example", vatId: "DE245678901", updatedAt: now },
-          { id: "cl-3", name: "RheinLogistik Nord GmbH", contact: "Miriam Scholz", street: "Hafenstraße 99", city: "68159 Mannheim", email: "ap@rheinlogistik.example", vatId: "DE311223344", updatedAt: now },
+          { id: "cl-1", name: "Demokunde 01 · Energie", contact: "Hannah Beispiel", street: "Demoweg 1", city: "00001 Teststadt", email: "rechnung01@kunden.example", vatId: "DE000000101", updatedAt: now },
+          { id: "cl-2", name: "Demokunde 02 · Industrie", contact: "Tobias Muster", street: "Demoweg 2", city: "00002 Teststadt", email: "rechnung02@kunden.example", vatId: "DE000000102", updatedAt: now },
+          { id: "cl-3", name: "Demokunde 03 · Logistik", contact: "Miriam Beispiel", street: "Demoweg 3", city: "00003 Teststadt", email: "rechnung03@kunden.example", vatId: "DE000000103", updatedAt: now },
         ],
         invoices: [
           { id: "inv-1", kind: "invoice", number: "RE-2026-001", clientId: "cl-1", date: "2026-10-15", serviceDate:"2026-10-15", due: "2026-10-29", status: "paid", bookedToEuer: true, updatedAt: now, items: [
@@ -1094,7 +1094,7 @@ footer.legal #sourceOpen{color:var(--ink)}
         ledger: [
           { id: "lg-1", type: "income", date: "2026-09-18", desc: "Webinar-Honorar Fachverlag", category: "Beratung & Honorare", net: 2400, vatRate: 19, receipt: null, updatedAt: now },
           { id: "lg-2", type: "expense", date: "2026-09-25", desc: "Arbeitsplatz-Monitor 4K", category: "IT & Hardware", net: 640, vatRate: 19, receipt: null, updatedAt: now },
-          { id: "lg-3", type: "income", date: "2026-10-22", desc: "RE-2026-001 Südwest Energie GmbH", category: "Beratung & Honorare", net: 5020, vatRate: 19, receipt: null, updatedAt: now },
+          { id: "lg-3", type: "income", date: "2026-10-22", desc: "RE-2026-001 Demokunde 01 · Energie", category: "Beratung & Honorare", net: 5020, vatRate: 19, receipt: null, updatedAt: now },
           { id: "lg-4", type: "expense", date: "2026-10-28", desc: "Bahnticket & Hotel Kundentermin", category: "Reisekosten", net: 312.50, vatRate: 7, receipt: null, updatedAt: now },
           { id: "lg-5", type: "income", date: "2026-11-12", desc: "Fachartikel & Review-Honorar", category: "Beratung & Honorare", net: 1350, vatRate: 7, receipt: null, updatedAt: now },
           { id: "lg-6", type: "expense", date: "2026-11-19", desc: "Fachliteratur KI-Regulierung", category: "Fortbildung & Literatur", net: 89.90, vatRate: 7, receipt: null, updatedAt: now },
@@ -1271,7 +1271,7 @@ footer.legal #sourceOpen{color:var(--ink)}
       const city = field(data.city, "PLZ und Ort", 86, true).match(/^(?:D(?:E)?-)?(\d{5}) (.+)$/i);
       checkInvoice(city && city[1] !== "00000" && /\p{L}/u.test(city[2]) &&
         (!data.country || /^(DE|Deutschland)$/i.test(data.country)) && (!data.countryCode || data.countryCode === "DE"),
-        label + " braucht eine deutsche Anschrift mit PLZ und Ort, etwa „76133 Karlsruhe“.");
+        label + " braucht eine deutsche Anschrift mit PLZ und Ort, etwa „00004 Teststadt“.");
       const email = field(data.email, "E-Mail", 160);
       checkInvoice(!email || /^[^\s@]+@[^\s@]+$/.test(email), "E-Mail (" + label + ") prüfen.");
       let tax = field(seller ? data.taxId : data.vatId, seller ? "Steuernummer oder USt-IdNr." : "USt-IdNr.", 28, seller);
@@ -1518,7 +1518,7 @@ footer.legal #sourceOpen{color:var(--ink)}
         '<div class="grand"><span>Gesamtbetrag (Brutto)</span><span>' + fmtEur.format(t.gross) + '</span></div></div>' +
         (t.ku ? '<p style="margin-top:14px;font-size:12px;color:#444;">Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.</p>' : '') +
         (inv.kind==="invoice"&&inv.status!=="void"?'<p>Offener Betrag '+fmtEur.format(balance(inv))+' · Beleg '+esc(inv.number)+'</p>':'')+
-        '<div class="din-foot"><span>' + esc(p.company) + '<br>' + esc(p.street + ", " + p.city) + '</span><span>IBAN: ' + esc(p.iban) + '<br>' + esc(p.bank) + '</span><span>' + esc(p.email) + '<br>Steuer/USt-ID: ' + esc(p.taxId) + '</span></div></div>';
+        '<div class="din-foot"><span>' + esc(p.company) + '<br>' + esc(p.street + ", " + p.city) + '</span><span>' + (p.iban ? 'IBAN: ' + esc(p.iban) + '<br>' : '') + esc(p.bank || '') + '</span><span>' + esc(p.email) + '<br>Steuer/USt-ID: ' + esc(p.taxId) + '</span></div></div>';
     }
 
     function invoiceXml(m) {
@@ -1922,8 +1922,8 @@ footer.legal #sourceOpen{color:var(--ink)}
       const model = invoiceModel({
         kind: "invoice", status: "issued", number: "BROWSER-TEST", currency: "EUR",
         date: "2026-01-05", serviceDate: "2026-01-05", due: "2026-01-19",
-        sender: { company: "Musterfirma", street: "Musterweg 1", city: "10115 Berlin", taxId: "DE123456789" },
-        recipient: { name: "Testkunde", street: "Testweg 2", city: "50667 Köln" },
+        sender: { company: "Musterfirma", street: "Musterweg 1", city: "00005 Teststadt", taxId: "DE000000000" },
+        recipient: { name: "Testkunde", street: "Testweg 2", city: "00006 Teststadt" },
         ku: false, vatBasis: "category", items: [{ desc: "Prüfung", qty: 2, price: 5, unit: "Stk.", vat: 19 }]
       });
       return invoicePdf(model, invoiceLayout(model, invoiceFonts()));
