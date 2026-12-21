@@ -261,9 +261,9 @@ async function main(engine){
  }
  for(const t of [left,right])await checkCustomer(t,{city:'Prüfstadt',vatId:'DE000000001'})
  for(const t of [left,right])await openCustomer(t)
- await left.fill('#clName','Test GmbH');await left.fill('#clStreet','Testweg 1');await saveCustomer(left)
+ await left.fill('#clName','Testbetrieb 42 · Demo');await left.fill('#clStreet','Testweg 1');await saveCustomer(left)
  await right.fill('#clContact','Kontakt');await right.fill('#clEmail','mail@example.invalid');await saveCustomer(right)
- for(const t of [left,right])await checkCustomer(t,{name:'Test GmbH',street:'Testweg 1',contact:'Kontakt',email:'mail@example.invalid',city:'Prüfstadt',vatId:'DE000000001'})
+ for(const t of [left,right])await checkCustomer(t,{name:'Testbetrieb 42 · Demo',street:'Testweg 1',contact:'Kontakt',email:'mail@example.invalid',city:'Prüfstadt',vatId:'DE000000001'})
  for(const t of [left,right])await openCustomer(t)
  await left.fill('#clVatId','DE000000002');await saveCustomer(left)
  right.removeAllListeners('dialog')

@@ -202,7 +202,7 @@ async function main(engine) {
     // also be in BT-29. A missing IBAN must not invent a payment instruction.
     await p.click('#btnProfile')
     await p.check('#pKlein')
-    await p.fill('#pCompany','Müller & Söhne – Musterbetrieb')
+    await p.fill('#pCompany','Demo 04 & 05 – Übungsbetrieb')
     await p.fill('#pTax','12/345/67890')
     await p.fill('#pIban','')
     await p.click('#profileForm [type=submit]')
@@ -238,7 +238,7 @@ async function main(engine) {
       i.sender={company:'Beispielstudio für Gestaltung',street:'Musterweg 14',city:'04109 Leipzig',
         taxId:'12/345/67890',email:'rechnung@studio.example',iban:'',bank:'',kleinunternehmer:false}
       i.supplierId='MUSTER-17'
-      i.recipient={id:'synthetic',name:'Musterverlag GmbH',street:'Beispielstraße 7',city:'01067 Dresden',
+      i.recipient={id:'synthetic',name:'Demokunde 02 · Verlag',street:'Beispielstraße 7',city:'01067 Dresden',
         contact:'Team Redaktion',email:'buchhaltung@verlag.example',vatId:''}
       i.items=[
         {desc:'Konzept und Gestaltung des Jahresberichts',qty:2,unit:'Tage',price:630,vat:19},
@@ -269,7 +269,7 @@ async function main(engine) {
     })
     invoice('width',i=>{
       i.number='MUSTER-'+'W'.repeat(52)
-      i.sender.company='Beispiel GmbH '+'W'.repeat(110)
+      i.sender.company='Demobetrieb 09 '+'W'.repeat(110)
       i.recipient.name='Beispielkunde '+'W'.repeat(120)
       i.items=[{desc:'Überlange Beschreibung '+'W'.repeat(942),qty:126.123456,unit:'Monat',price:345.14,vat:19}]
     })
